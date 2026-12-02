@@ -25,6 +25,15 @@ local kCommanderWheelRadius = 150
 local kCommanderMinimapWheelRadius = 50
 local kCommanderPingRange = 1000
 
+-- Big-map ping placement (non-commander). The wheel reuses the compact
+-- commander minimap look; only the target acquisition differs.
+local kMapWheelRadius = 50
+local kMapPingTraceHeight = 500
+local kMapPingTraceDown = 1000
+local kMapFooterOffsetY = 40
+local kMapFooterLayer = (kGUILayerBigMap or 15) + 1
+local kMapFooterText = "Press scroll button to unlock for ping placement"
+
 -- Sectors, selection zones, and wedge layout, relative to Rout.
 local kSectorCount = 8
 local kSectorAngle = 2 * math.pi / kSectorCount
@@ -128,6 +137,94 @@ local function GetMinimapCursorInfo(cursorX, cursorY)
 
     return withinX / size.x, withinY / size.y
 
+end
+
+local function GetBigMapScript()
+    local minimap = ClientUI and ClientUI.GetScript and ClientUI.GetScript("GUIMinimapFrame") or nil
+    if not minimap or not minimap.GetMinimapItem or not minimap.background then
+        return nil
+    end
+    return minimap
+end
+
+local function IsBigMapOpenForNonCommander()
+
+    local minimap = GetBigMapScript()
+    if not minimap then
+        return false
+    end
+
+    local player = Client.GetLocalPlayer()
+    if not player or (player.isa and player:isa("Commander")) then
+        return false
+    end
+
+    if not GUIMinimapFrame or minimap.comMode ~= GUIMinimapFrame.kModeBig then
+        return false
+    end
+
+    return minimap.visible ~= false and minimap.background:GetIsVisible()
+
+end
+
+local function IsBigMapPingContext()
+
+    if not IsBigMapOpenForNonCommander() then
+        return false
+    end
+
+    local player = Client.GetLocalPlayer()
+    if not player then
+        return false
+    end
+
+    if PlayerUI_GetIsSpecating and PlayerUI_GetIsSpecating() then
+        return false
+    end
+
+    if PlayerUI_IsAReadyRoomPlayer and PlayerUI_IsAReadyRoomPlayer() then
+        return false
+    end
+
+    if GetPlayerIsSpawning and GetPlayerIsSpawning() then
+        return false
+    end
+
+    if not (PlayerUI_IsOnMarineTeam() or PlayerUI_IsOnAlienTeam()) then
+        return false
+    end
+
+    if not (HasMixin(player, "Live") and player:GetIsAlive()) then
+        return false
+    end
+
+    return true
+
+end
+
+local function GetBigMapCursorInfo()
+    local minimap = GetBigMapScript()
+    if not minimap or not GUIMinimapFrame or minimap.comMode ~= GUIMinimapFrame.kModeBig then
+        return nil
+    end
+
+    local cursorX, cursorY = Client.GetCursorPosScreen()
+    local containsPoint, withinX, withinY = GUIItemContainsPoint(
+        minimap:GetMinimapItem(), cursorX, cursorY)
+    if not containsPoint then
+        return nil
+    end
+
+    local size = minimap:GetMinimapSize()
+    if not size or size.x <= 0 or size.y <= 0 then
+        return nil
+    end
+
+    return withinX / size.x, withinY / size.y, cursorX, cursorY
+end
+
+function GUIPingWheel:IsBigMapPingContext()
+    return IsBigMapPingContext()
 end
 
 local function DebugPrint(message)
@@ -333,6 +430,12 @@ function GUIPingWheel:ApplyWheelLayers()
         end
     end
 
+    -- The target marker is a separate top-level item, so it needs its layer
+    -- raised explicitly when the wheel is drawn over the big map.
+    if self.pingMarker then
+        self.pingMarker:SetLayer(self.minimapMode and minimapLayer or kGUILayerPlayerHUDForeground1)
+    end
+
 end
 
 function GUIPingWheel:Initialize()
@@ -341,6 +444,11 @@ function GUIPingWheel:Initialize()
     self.wheelValid = false
     self.commanderMode = false
     self.minimapMode = false
+    self.mapMode = false
+    self.mapCursorOwned = false
+    self.mapCursorToggleConsumed = false
+    self.mapFooterText = nil
+    NS2Pings_MapCursorActive = false
     self.waitForPUp = false
     self.latchFalseCount = 0
     self.latchBlockCount = 0
@@ -413,6 +521,9 @@ end
 
 function GUIPingWheel:Uninitialize()
 
+    self:HideMapCursor("uninitialize")
+    self:DestroyMapFooter()
+
     if self.wheelOpen then
         self:CloseWheel("uninitialize")
     end
@@ -442,6 +553,12 @@ function GUIPingWheel:Uninitialize()
 end
 
 function GUIPingWheel:OnResolutionChanged(oldX, oldY, newX, newY)
+
+    if self.mapFooterText then
+        self.mapFooterText:SetScale(GetScaledVector())
+        GUIMakeFontScale(self.mapFooterText)
+        self.mapFooterText:SetPosition(Vector(0, GUIScale(-kMapFooterOffsetY), 0))
+    end
 
     if self.wheelOpen then
         self:UpdateWheelProjection()
@@ -480,6 +597,21 @@ function GUIPingWheel:GetOpenGate()
 
     if not (PlayerUI_IsOnMarineTeam() or PlayerUI_IsOnAlienTeam()) then
         return false, "team"
+    end
+
+    -- While the regular player's big map is open, the world wheel must not
+    -- open. The player first unlocks the cursor with the scroll button, then
+    -- opens the compact map wheel over the map.
+    if not isCommander and IsBigMapOpenForNonCommander() then
+        if not IsBigMapPingContext() then
+            return false, "map_blocked"
+        end
+        if not self.mapCursorOwned then
+            return false, "map_locked"
+        end
+        if not self.wheelOpen and not GetBigMapCursorInfo() then
+            return false, "map_outside"
+        end
     end
 
     return true, "ok"
@@ -629,6 +761,231 @@ function GUIPingWheel:AcquireCommanderMinimapPingTarget(mmX, mmY)
         .. " entity=nil"
         .. " dist=" .. string.format("%.1f", distance)
         .. " trace=" .. traceSource)
+
+end
+
+-- Big map -> world -> floor. The primary trace is the same one used by the
+-- commander minimap ping; the high trace is a fallback for maps where the
+-- local player is not above the target floor.
+function GUIPingWheel:AcquireMapPingTarget(mmX, mmY)
+
+    self.pingTarget = nil
+
+    local player = Client.GetLocalPlayer()
+    local hit = false
+    local kind = "none"
+    local point = Vector(0, 0, 0)
+    local normal = Vector(0, 0, 0)
+    local distance = 0
+    local traceSource = "none"
+    local startY = 0
+    local traceFraction = 1
+
+    if player and mmX and mmY and MinimapToWorld then
+
+        local startPos = MinimapToWorld(player, mmX, mmY)
+        if startPos then
+
+            startPos.y = player:GetOrigin().y
+            startY = startPos.y
+            local endPos = startPos + Vector(0, -200, 0)
+            local trace = Shared.TraceRay(startPos, endPos, CollisionRep.Select, PhysicsMask.CommanderSelect, EntityFilterAll())
+
+            if trace and trace.fraction < 1 then
+                hit = true
+                kind = "world"
+                point = trace.endPoint
+                normal = trace.normal or Vector(0, 0, 0)
+                distance = (point - startPos):GetLength()
+                traceSource = "map_cursor"
+                traceFraction = trace.fraction
+            else
+                local heightmap = GetHeightmap()
+                local elevation = nil
+                if heightmap and heightmap.GetElevation then
+                    elevation = heightmap:GetElevation(startPos.x, startPos.z)
+                end
+                if not elevation then
+                    elevation = player:GetOrigin().y
+                end
+
+                local highStart = Vector(startPos.x, elevation + kMapPingTraceHeight, startPos.z)
+                startY = highStart.y
+                local highEnd = highStart + Vector(0, -kMapPingTraceDown, 0)
+                local highTrace = Shared.TraceRay(highStart, highEnd, CollisionRep.Select, PhysicsMask.CommanderSelect, EntityFilterAll())
+
+                if highTrace and highTrace.fraction < 1 then
+                    hit = true
+                    kind = "world"
+                    point = highTrace.endPoint
+                    normal = highTrace.normal or Vector(0, 0, 0)
+                    distance = (point - highStart):GetLength()
+                    traceSource = "map_cursor_high"
+                    traceFraction = highTrace.fraction
+                end
+            end
+
+        end
+
+    end
+
+    self.pingTarget = {
+        hit = hit,
+        kind = kind,
+        point = point,
+        normal = normal,
+        entity = nil,
+        distance = distance,
+        traceSource = traceSource,
+    }
+
+    local pointString = hit and FormatVector(point) or "none"
+    local normalString = hit and FormatVector(normal) or "none"
+    local worldX = point.x
+    local worldZ = point.z
+
+    Print(kTag .. " PINGTARGET hit=" .. tostring(hit)
+        .. " kind=" .. kind
+        .. " point=" .. pointString
+        .. " normal=" .. normalString
+        .. " entity=nil"
+        .. " dist=" .. string.format("%.1f", distance)
+        .. " trace=" .. traceSource
+        .. " mm=" .. string.format("%.3f,%.3f", mmX or 0, mmY or 0)
+        .. " startY=" .. string.format("%.1f", startY)
+        .. " fraction=" .. string.format("%.3f", traceFraction)
+        .. " xz=" .. string.format("%.1f,%.1f", worldX, worldZ))
+
+end
+
+function GUIPingWheel:UpdateMapPingMarker()
+
+    if not self.pingMarker then
+        return
+    end
+
+    if not self.wheelOpen or not self.mapMode or not self.wheelCenterScreen
+        or not self.pingTarget or not self.pingTarget.hit then
+        self.pingMarker:SetIsVisible(false)
+        return
+    end
+
+    local half = kPingMarkerSize / 2
+    self.pingMarker:SetPosition(Vector(
+        self.wheelCenterScreen.x - half,
+        self.wheelCenterScreen.y - half,
+        0))
+    self.pingMarker:SetIsVisible(true)
+
+end
+
+function GUIPingWheel:ShowMapCursor()
+
+    if MouseTracker_GetIsVisible() then
+        return false
+    end
+
+    MouseTracker_SetIsVisible(true, "ui/Cursor_MenuDefault.dds", true)
+    self.mapCursorOwned = true
+    NS2Pings_MapCursorActive = true
+    DebugPrint(kTag .. " MAP_CURSOR show t=" .. FormatTime())
+    return true
+
+end
+
+function GUIPingWheel:HideMapCursor(reason)
+
+    if not self.mapCursorOwned then
+        self.mapCursorToggleConsumed = false
+        return false
+    end
+
+    self.mapCursorOwned = false
+    self.mapCursorToggleConsumed = false
+    NS2Pings_MapCursorActive = false
+
+    if MouseTracker_GetIsVisible() then
+        MouseTracker_SetIsVisible(false)
+    end
+
+    DebugPrint(kTag .. " MAP_CURSOR hide reason=" .. tostring(reason)
+        .. " t=" .. FormatTime())
+    return true
+
+end
+
+function GUIPingWheel:GetOrCreateMapFooter()
+
+    if self.mapFooterText then
+        return self.mapFooterText
+    end
+
+    local text = GetGUIManager():CreateTextItem()
+    text:SetAnchor(GUIItem.Middle, GUIItem.Bottom)
+    text:SetTextAlignmentX(GUIItem.Align_Center)
+    text:SetTextAlignmentY(GUIItem.Align_Max)
+    text:SetFontName(Fonts.kAgencyFB_Small)
+    text:SetScale(GetScaledVector())
+    GUIMakeFontScale(text)
+    text:SetColor(Color(1, 1, 1, 0.85))
+    text:SetLayer(kMapFooterLayer)
+    text:SetText(kMapFooterText)
+    text:SetPosition(Vector(0, GUIScale(-kMapFooterOffsetY), 0))
+    text:SetIsVisible(false)
+
+    self.mapFooterText = text
+    return text
+
+end
+
+function GUIPingWheel:DestroyMapFooter()
+
+    if self.mapFooterText then
+        GUI.DestroyItem(self.mapFooterText)
+        self.mapFooterText = nil
+    end
+
+end
+
+function GUIPingWheel:UpdateMapFooter()
+
+    local show = IsBigMapPingContext() and not MouseTracker_GetIsVisible() and not self.wheelOpen
+
+    if not show then
+        if self.mapFooterText then
+            self.mapFooterText:SetIsVisible(false)
+        end
+        return
+    end
+
+    self:GetOrCreateMapFooter():SetIsVisible(true)
+
+end
+
+function GUIPingWheel:UpdateMapPlacement()
+
+    local mapOpen = IsBigMapOpenForNonCommander()
+    local context = mapOpen and IsBigMapPingContext()
+
+    if self.mapCursorOwned then
+        if not context then
+            self:HideMapCursor("context_lost")
+        elseif not MouseTracker_GetIsVisible() then
+            -- Another system popped the cursor; drop ownership without
+            -- popping someone else's cursor later.
+            self.mapCursorOwned = false
+            self.mapCursorToggleConsumed = false
+            NS2Pings_MapCursorActive = false
+        end
+    elseif not mapOpen then
+        self.mapCursorToggleConsumed = false
+    end
+
+    if self.wheelOpen and self.mapMode and not context then
+        self:CloseWheel("map_closed")
+    end
+
+    self:UpdateMapFooter()
 
 end
 
@@ -1077,7 +1434,7 @@ function GUIPingWheel:GetSelection()
     end
 
     local selectionOrigin
-    if self.commanderMode then
+    if self.commanderMode or self.mapMode then
         local cursorX, cursorY = Client.GetCursorPosScreen()
         selectionOrigin = Vector(cursorX, cursorY, 0)
     else
@@ -1112,7 +1469,7 @@ function GUIPingWheel:UpdateWheelProjection()
         return false
     end
 
-    if self.commanderMode then
+    if self.commanderMode or self.mapMode then
 
         if not self.wheelCenterScreen or self.radiusPixels <= 0 then
             self.wheelValid = false
@@ -1125,9 +1482,13 @@ function GUIPingWheel:UpdateWheelProjection()
         self.root:SetPosition(Vector(self.wheelCenterScreen.x, self.wheelCenterScreen.y, 0))
         self:SetWheelVisible(true)
 
-        local commanderCoords = GetRenderCameraCoords()
-        if commanderCoords then
-            self:UpdatePingTargetMarker(commanderCoords)
+        if self.mapMode then
+            self:UpdateMapPingMarker()
+        else
+            local commanderCoords = GetRenderCameraCoords()
+            if commanderCoords then
+                self:UpdatePingTargetMarker(commanderCoords)
+            end
         end
 
         return true
@@ -1212,13 +1573,25 @@ end
 
 function GUIPingWheel:OpenWheel()
 
+    local player = Client.GetLocalPlayer()
+    local isCommander = player ~= nil and player.isa and player:isa("Commander") or false
+
+    local mapMMX, mapMMY, mapCursorX, mapCursorY
+    if not isCommander and IsBigMapPingContext() then
+        mapMMX, mapMMY, mapCursorX, mapCursorY = GetBigMapCursorInfo()
+        if not mapMMX then
+            Print(kTag .. " OPEN_FAILED map_outside")
+            return false
+        end
+    end
+
     local coords = GetRenderCameraCoords()
-    if not coords then
+    if not coords and not mapMMX then
         Print(kTag .. " OPEN_FAILED no_camera")
         return false
     end
 
-    self.anchorDir = Vector(coords.zAxis)
+    self.anchorDir = coords and coords.zAxis or nil
     self.wheelOpen = true
     self.wheelValid = false
     self.openTime = Shared.GetTime()
@@ -1232,11 +1605,11 @@ function GUIPingWheel:OpenWheel()
     self.pingTarget = nil
     self.lastCenterLayoutRadius = nil
 
-    local player = Client.GetLocalPlayer()
     local teamNumber = PlayerUI_GetTeamNumber()
     local teamType = PlayerUI_GetTeamType()
 
-    self.commanderMode = player ~= nil and player:isa("Commander")
+    self.commanderMode = isCommander
+    self.mapMode = false
     self.minimapMode = false
     self.teamNumber = teamNumber
     self.teamType = teamType
@@ -1273,6 +1646,20 @@ function GUIPingWheel:OpenWheel()
         self:SetWheelVisible(true)
         self:UpdatePingTargetMarker(coords)
 
+    elseif mapMMX ~= nil then
+
+        self.mapMode = true
+        self.minimapMode = true
+        self.wheelCenterScreen = Vector(mapCursorX, mapCursorY, 0)
+        self.radiusPixels = GUIScale(kMapWheelRadius) * kPingWheelScale
+        self:AcquireMapPingTarget(mapMMX, mapMMY)
+        self.wheelValid = true
+        self:UpdateWheelLayout(self.radiusPixels)
+        self:ApplyWheelLayers()
+        self.root:SetPosition(Vector(mapCursorX, mapCursorY, 0))
+        self:SetWheelVisible(true)
+        self:UpdateMapPingMarker()
+
     else
 
         self:ApplyWheelLayers()
@@ -1282,7 +1669,7 @@ function GUIPingWheel:OpenWheel()
     end
 
     -- Keep the old click/attack protection only for on-foot pings.
-    if not self.commanderMode then
+    if not self.commanderMode and not self.mapMode then
         Input_ReleaseBinding("PrimaryAttack")
         Input_ReleaseBinding("SecondaryAttack")
     end
@@ -1293,7 +1680,8 @@ function GUIPingWheel:OpenWheel()
         .. " teamType=" .. tostring(teamType)
         .. " sectors=" .. tostring(kSectorCount)
         .. " commander=" .. tostring(self.commanderMode)
-        .. " anchorDir=" .. FormatVector(self.anchorDir)
+        .. " mapMode=" .. tostring(self.mapMode)
+        .. " anchorDir=" .. FormatVector(self.anchorDir or Vector(0, 0, 0))
         .. " distance=" .. tostring(kAnchorDistance)
         .. " selectionOuter=" .. string.format("%.1f", self.radiusPixels * kSelectionOuterScale)
         .. " openingDownConsumed=false")
@@ -1314,6 +1702,7 @@ function GUIPingWheel:CloseWheel(reason)
     self.wheelOpen = false
     self.wheelValid = false
     self.commanderMode = false
+    self.mapMode = false
     self.minimapMode = false
     self:ApplyWheelLayers()
     self.pollFalseCount = 0
@@ -1462,11 +1851,40 @@ function GUIPingWheel:SendKeyEvent(key, down)
 
     end
 
+    -- Scroll click unlocks/locks the cursor for ping placement on the regular
+    -- player's big map. This runs before the player's PingLocation handler, so
+    -- returning true keeps the official ping from firing.
+    if key == InputKey.MouseButton2 and not self.wheelOpen then
+
+        if down then
+            if IsBigMapPingContext() then
+                if not MouseTracker_GetIsVisible() then
+                    if self:ShowMapCursor() then
+                        self.mapCursorToggleConsumed = true
+                        return true
+                    end
+                elseif self.mapCursorOwned then
+                    self:HideMapCursor("toggle")
+                    self.mapCursorToggleConsumed = true
+                    return true
+                end
+            end
+        elseif self.mapCursorToggleConsumed then
+            self.mapCursorToggleConsumed = false
+            return true
+        end
+
+    end
+
     return false
 
 end
 
 function GUIPingWheel:Update(deltaTime)
+
+    -- Cursor/footer cleanup and map-close handling must run even while the
+    -- wheel is closed.
+    self:UpdateMapPlacement()
 
     -- Poll is the primary source of truth for the physical key state.
     local pDown = Input_GetIsKeyDown(InputKey.P)

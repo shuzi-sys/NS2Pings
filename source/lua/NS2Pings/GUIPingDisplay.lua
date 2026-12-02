@@ -3,6 +3,7 @@
 
 Script.Load("lua/NS2Pings/PingLabels.lua")
 Script.Load("lua/NS2Pings/PingSounds.lua")
+Script.Load("lua/NS2Pings/PingMinimapMarkers.lua")
 
 class 'GUIPingDisplay' (GUIScript)
 
@@ -373,6 +374,7 @@ function GUIPingDisplay:Initialize()
     self.pings = {}
     self.updateInterval = 0
     gPingDisplay = self
+    PingMinimapMarkers.Initialize()
     CheckPingTextures()
     for _, iconPath in pairs(PingLabels.icons or {}) do
         CheckPingIcon(iconPath)
@@ -385,6 +387,7 @@ function GUIPingDisplay:Uninitialize()
         gPingDisplay = nil
     end
     self:DestroyAllPings("uninitialize")
+    PingMinimapMarkers.Shutdown()
     DebugPrint(kTag .. " GUIPingDisplay uninitialized")
 end
 
@@ -392,6 +395,7 @@ function GUIPingDisplay:DestroyPing(ping, reason)
     if not ping then
         return
     end
+    PingMinimapMarkers.Detach(ping)
     if ping.soundInstance then
         if Client and Client.DestroySoundEffect then
             Client.DestroySoundEffect(ping.soundInstance)
@@ -495,6 +499,7 @@ function GUIPingDisplay:OnPingShow(message)
 
     CreatePingItems(ping)
     table.insert(self.pings, ping)
+    PingMinimapMarkers.Attach(ping)
 
     Print(kTag .. " PING_RECEIVE id=" .. tostring(pingId)
         .. " type=" .. tostring(pingType)
@@ -570,21 +575,24 @@ function GUIPingDisplay:UpdatePingLOS(ping, coords, now)
 end
 
 function GUIPingDisplay:Update(deltaTime)
+    local now = Shared.GetTime()
+
     if not self.pings or #self.pings == 0 then
+        PingMinimapMarkers.Update(self.pings, now, kPingDisplayDuration)
         return
     end
 
     if GetIsGameEnded() then
         self:DestroyAllPings("game_end")
+        PingMinimapMarkers.Update(self.pings, now, kPingDisplayDuration)
         return
     end
 
     local coords = GetRenderCameraCoords()
     if not coords then
+        PingMinimapMarkers.Update(self.pings, now, kPingDisplayDuration)
         return
     end
-
-    local now = Shared.GetTime()
 
     for i = #self.pings, 1, -1 do
 
@@ -633,8 +641,11 @@ function GUIPingDisplay:Update(deltaTime)
         end
 
     end
+
+    PingMinimapMarkers.Update(self.pings, now, kPingDisplayDuration)
 end
 
 function GUIPingDisplay:OnResolutionChanged(oldX, oldY, newX, newY)
     -- Text scale is handled by GUIMakeFontScale; nothing cached here.
+    PingMinimapMarkers.OnResolutionChanged()
 end
