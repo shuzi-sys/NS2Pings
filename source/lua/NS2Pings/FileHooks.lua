@@ -1,0 +1,1 @@
+ModLoader.SetupFileHook("lua/Player_Client.Lua", "lua/NS2Pings/Player_Client.Lua") -- Find keyboardpolling lua and load after it
