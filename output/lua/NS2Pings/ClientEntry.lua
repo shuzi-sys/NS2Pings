@@ -3,7 +3,7 @@
 -- Set kUseProjectionProbe to true to go back to the Step 0 projection probe.
 
 -- Single debug switch for the mod. Set to false to silence NS2Pings prints.
-NS2PINGS_DEBUG = false
+NS2PINGS_DEBUG = true
 
 local kUseProjectionProbe = false
 

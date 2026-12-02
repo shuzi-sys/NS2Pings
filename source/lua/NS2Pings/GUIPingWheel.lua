@@ -18,6 +18,12 @@ local kWheelHalfAngle = math.rad(9)
 local kMinRadiusFraction = 0.08
 local kMaxRadiusFraction = 0.20
 local kFallbackRadius = 170
+local kPingWheelScale = 1.15
+-- Commander wheel is screen-centered on the cursor, so it uses a fixed base
+-- radius instead of the on-foot FOV projection.
+local kCommanderWheelRadius = 150
+local kCommanderMinimapWheelRadius = 50
+local kCommanderPingRange = 1000
 
 -- Sectors, selection zones, and wedge layout, relative to Rout.
 local kSectorCount = 8
@@ -30,6 +36,10 @@ local kWedgeTexture = "ui/sector_wedge_crop.dds"
 local kSectorWedgeWidthScale = 1.0667
 local kSectorWedgeHeightScale = 0.5333
 local kSectorWedgeCenterScale = 0.7447
+-- The center image radius reaches the inner edge of the wedges. Its diameter
+-- is twice that inner radius.
+local kCenterTexture = "ui/wheel_center.dds"
+local kCenterImageScale = 2 * (kSectorWedgeCenterScale - kSectorWedgeHeightScale / 2)
 -- NS2 rotates GUI items counter-clockwise for positive angles (see
 -- GUIMenuNewsFeedPullout and GUIWaypoints), so the clockwise sector order
 -- from the top needs a negative sign.
@@ -37,7 +47,9 @@ local kRotationSign = -1
 
 local kSectorIconSizeScale = 0.22
 local kCenterTextGap = GUIScale(2)
-local kCenterDescriptionWidthScale = 1.3
+local kCenterTextScale = 0.65
+local kCenterTextReferenceRadius = 90
+local kCenterDescriptionWidthScale = 0.95
 local kCenterDescriptionMaxLines = 4
 local kNoTargetGap = GUIScale(4)
 local kNoTargetOffsetY = GUIScale(18)
@@ -84,13 +96,38 @@ local kSectorTextColor = Color(1, 1, 1, 0.9)
 -- (the same constant GUIPingDisplay uses): a darker normal wedge and a
 -- brighter hover variant.
 local function GetWheelTeamColors(teamType)
+    local teamColor = teamType == kAlienTeamType and kAlienTeamColorFloat or kMarineTeamColorFloat
+    local centerColor = Color(teamColor.r * 0.35, teamColor.g * 0.35, teamColor.b * 0.35, 0.55)
     if teamType == kAlienTeamType then
         local base = kAlienTeamColorFloat
         return Color(base.r * 0.45, base.g * 0.45, base.b * 0.45, 0.8),
             Color(base.r, base.g, base.b, 1.0),
-            Color(base.r, base.g, base.b, 0.95)
+            Color(base.r, base.g, base.b, 0.95),
+            centerColor
     end
-    return kSectorColor, kSectorHoverColor, kPingMarkerColor
+    return kSectorColor, kSectorHoverColor, kPingMarkerColor, centerColor
+end
+
+local function GetMinimapCursorInfo(cursorX, cursorY)
+
+    local minimapScript = ClientUI and ClientUI.GetScript and ClientUI.GetScript("GUIMinimapFrame") or nil
+    if not minimapScript or not minimapScript.GetMinimapItem then
+        return nil
+    end
+
+    local containsPoint, withinX, withinY = GUIItemContainsPoint(
+        minimapScript:GetMinimapItem(), cursorX, cursorY)
+    if not containsPoint then
+        return nil
+    end
+
+    local size = minimapScript:GetMinimapSize()
+    if not size or size.x <= 0 or size.y <= 0 then
+        return nil
+    end
+
+    return withinX / size.x, withinY / size.y
+
 end
 
 local function DebugPrint(message)
@@ -236,7 +273,7 @@ local function CreateSectorIcon(parent, textureName, color)
 
 end
 
-local function CreateLabel(parent, key, color, labelText)
+local function CreateLabel(parent, key, color, labelText, fontName, scaleFactor)
 
     -- Follow the game's GUIPing location label: anchor middle/center,
     -- center-aligned text. No rotation or rotation offset.
@@ -244,9 +281,15 @@ local function CreateLabel(parent, key, color, labelText)
     text:SetAnchor(GUIItem.Middle, GUIItem.Center)
     text:SetTextAlignmentX(GUIItem.Align_Center)
     text:SetTextAlignmentY(GUIItem.Align_Center)
-    text:SetFontName(Fonts.kAgencyFB_Small)
+    text:SetFontName(fontName or Fonts.kAgencyFB_Small)
     text:SetScale(GetScaledVector())
     GUIMakeFontScale(text)
+    if scaleFactor and scaleFactor ~= 1 then
+        local scale = text:GetScale()
+        text:SetScale(Vector(scale.x * scaleFactor, scale.y * scaleFactor, scale.z or 1))
+    end
+    local baseScale = text:GetScale()
+    text.baseScale = Vector(baseScale.x, baseScale.y, baseScale.z or 1)
     text:SetColor(color)
     text:SetLayer(kGUILayerPlayerHUDForeground1)
     text:SetInheritsParentAlpha(true)
@@ -258,10 +301,46 @@ local function CreateLabel(parent, key, color, labelText)
 
 end
 
+function GUIPingWheel:ApplyWheelLayers()
+
+    local minimapLayer = (kGUILayerBigMap or 15) + 1
+    local baseLayer = self.minimapMode and minimapLayer or kGUILayerPlayerHUD
+    local foregroundLayer = self.minimapMode and minimapLayer or kGUILayerPlayerHUDForeground1
+
+    if self.root then
+        self.root:SetLayer(baseLayer)
+    end
+    for _, item in ipairs(self.sectorItems or {}) do
+        item:SetLayer(baseLayer)
+    end
+    for _, icon in pairs(self.sectorIcons or {}) do
+        icon:SetLayer(foregroundLayer)
+    end
+    if self.centerImage then
+        self.centerImage:SetLayer(baseLayer)
+    end
+
+    local texts = {
+        self.centerText,
+        self.centerDescriptionText,
+        self.helpTopText,
+        self.helpBottomText,
+        self.noTargetText,
+    }
+    for _, text in ipairs(texts) do
+        if text then
+            text:SetLayer(foregroundLayer)
+        end
+    end
+
+end
+
 function GUIPingWheel:Initialize()
 
     self.wheelOpen = false
     self.wheelValid = false
+    self.commanderMode = false
+    self.minimapMode = false
     self.waitForPUp = false
     self.latchFalseCount = 0
     self.latchBlockCount = 0
@@ -275,6 +354,7 @@ function GUIPingWheel:Initialize()
     self.lastProjectionPrintTime = 0
     self.highlightedType = nil
     self.pingTarget = nil
+    self.lastCenterLayoutRadius = nil
 
     self.root = GetGUIManager():CreateGraphicItem()
     self.root:SetAnchor(GUIItem.Left, GUIItem.Top)
@@ -296,8 +376,19 @@ function GUIPingWheel:Initialize()
         end
     end
 
-    self.centerText = CreateLabel(self.root, "marker", kSectorTextColor)
-    self.centerDescriptionText = CreateLabel(self.root, "marker", kSectorTextColor, "")
+    self.centerImage = nil
+    if CheckPingIcon(kCenterTexture) then
+        self.centerImage = GetGUIManager():CreateGraphicItem()
+        self.centerImage:SetAnchor(GUIItem.Left, GUIItem.Top)
+        self.centerImage:SetTexture(kCenterTexture)
+        self.centerImage:SetColor(kSectorColor)
+        self.centerImage:SetLayer(kGUILayerPlayerHUD)
+        self.centerImage:SetIsVisible(false)
+        self.root:AddChild(self.centerImage)
+    end
+
+    self.centerText = CreateLabel(self.root, "marker", kSectorTextColor, nil, Fonts.kAgencyFB_Tiny, kCenterTextScale)
+    self.centerDescriptionText = CreateLabel(self.root, "marker", kSectorTextColor, "", Fonts.kAgencyFB_Tiny, kCenterTextScale)
     self.helpTopText = CreateLabel(self.root, "help_click_cancel", kSectorTextColor)
     self.helpBottomText = CreateLabel(self.root, "help_hold_release", kSectorTextColor)
     self.centerBlockBottom = nil
@@ -336,6 +427,7 @@ function GUIPingWheel:Uninitialize()
         self.root = nil
         self.sectorItems = nil
         self.sectorIcons = nil
+        self.centerImage = nil
         self.centerText = nil
         self.centerDescriptionText = nil
         self.helpTopText = nil
@@ -373,12 +465,9 @@ function GUIPingWheel:GetOpenGate()
         return false, "menu"
     end
 
-    if not HasMixin(player, "Live") or not player:GetIsAlive() then
+    local isCommander = player:isa("Commander")
+    if not isCommander and (not HasMixin(player, "Live") or not player:GetIsAlive()) then
         return false, "dead"
-    end
-
-    if player:isa("Commander") then
-        return false, "commander"
     end
 
     if PlayerUI_GetIsSpecating() then
@@ -424,7 +513,122 @@ function GUIPingWheel:ComputeRadiusPixels(coords)
     end
 
     local minDim = math.min(Client.GetScreenWidth(), Client.GetScreenHeight())
-    return Clamp(radius, minDim * kMinRadiusFraction, minDim * kMaxRadiusFraction)
+    return Clamp(radius, minDim * kMinRadiusFraction, minDim * kMaxRadiusFraction) * kPingWheelScale
+
+end
+
+function GUIPingWheel:AcquireCommanderPingTarget(screenX, screenY)
+
+    self.pingTarget = nil
+
+    local player = Client.GetLocalPlayer()
+    local hit = false
+    local kind = "none"
+    local point = Vector(0, 0, 0)
+    local normal = Vector(0, 0, 0)
+    local distance = 0
+    local traceSource = "none"
+
+    if player and screenX and screenY then
+
+        local pick = Client.CreatePickingRayXY(screenX, screenY)
+        if pick then
+
+            pick = GetNormalizedVector(pick)
+            local start = player:GetOrigin()
+            local endPoint = start + pick * kCommanderPingRange
+            local trace = Shared.TraceRay(start, endPoint, CollisionRep.Select, PhysicsMask.CommanderSelect, EntityFilterAll())
+
+            if trace and trace.fraction < 1 then
+                hit = true
+                kind = "world"
+                point = trace.endPoint
+                normal = trace.normal or Vector(0, 0, 0)
+                distance = (point - start):GetLength()
+                traceSource = "commander_cursor"
+            end
+
+        end
+
+    end
+
+    self.pingTarget = {
+        hit = hit,
+        kind = kind,
+        point = point,
+        normal = normal,
+        entity = nil,
+        distance = distance,
+        traceSource = traceSource,
+    }
+
+    local pointString = hit and FormatVector(point) or "none"
+    local normalString = hit and FormatVector(normal) or "none"
+
+    Print(kTag .. " PINGTARGET hit=" .. tostring(hit)
+        .. " kind=" .. kind
+        .. " point=" .. pointString
+        .. " normal=" .. normalString
+        .. " entity=nil"
+        .. " dist=" .. string.format("%.1f", distance)
+        .. " trace=" .. traceSource)
+
+end
+
+function GUIPingWheel:AcquireCommanderMinimapPingTarget(mmX, mmY)
+
+    self.pingTarget = nil
+
+    local player = Client.GetLocalPlayer()
+    local hit = false
+    local kind = "none"
+    local point = Vector(0, 0, 0)
+    local normal = Vector(0, 0, 0)
+    local distance = 0
+    local traceSource = "none"
+
+    if player and mmX and mmY and MinimapToWorld then
+
+        local startPos = MinimapToWorld(player, mmX, mmY)
+        if startPos then
+
+            startPos.y = player:GetOrigin().y
+            local endPos = startPos + Vector(0, -200, 0)
+            local trace = Shared.TraceRay(startPos, endPos, CollisionRep.Select, PhysicsMask.CommanderSelect, EntityFilterAll())
+
+            if trace and trace.fraction < 1 then
+                hit = true
+                kind = "world"
+                point = trace.endPoint
+                normal = trace.normal or Vector(0, 0, 0)
+                distance = (point - startPos):GetLength()
+                traceSource = "commander_minimap"
+            end
+
+        end
+
+    end
+
+    self.pingTarget = {
+        hit = hit,
+        kind = kind,
+        point = point,
+        normal = normal,
+        entity = nil,
+        distance = distance,
+        traceSource = traceSource,
+    }
+
+    local pointString = hit and FormatVector(point) or "none"
+    local normalString = hit and FormatVector(normal) or "none"
+
+    Print(kTag .. " PINGTARGET hit=" .. tostring(hit)
+        .. " kind=" .. kind
+        .. " point=" .. pointString
+        .. " normal=" .. normalString
+        .. " entity=nil"
+        .. " dist=" .. string.format("%.1f", distance)
+        .. " trace=" .. traceSource)
 
 end
 
@@ -661,6 +865,32 @@ function GUIPingWheel:UpdateWheelLayout(radius)
     local height = radius * kSectorWedgeHeightScale
     local centerDistance = radius * kSectorWedgeCenterScale
 
+    local wheelTextScale = radius / GUIScale(kCenterTextReferenceRadius)
+    local function ApplyWheelTextScale(text)
+        if text and text.baseScale then
+            text:SetScale(Vector(
+                text.baseScale.x * wheelTextScale,
+                text.baseScale.y * wheelTextScale,
+                text.baseScale.z))
+        end
+    end
+    ApplyWheelTextScale(self.centerText)
+    ApplyWheelTextScale(self.centerDescriptionText)
+    ApplyWheelTextScale(self.noTargetText)
+    ApplyWheelTextScale(self.helpTopText)
+    ApplyWheelTextScale(self.helpBottomText)
+
+    -- The text scale is part of the wheel scale, so relay out the center when
+    -- the projected radius changes.
+    if self.lastCenterLayoutRadius ~= radius then
+        self.lastCenterLayoutRadius = radius
+        if self.highlightedType ~= nil then
+            local selection = self.highlightedType
+            self.highlightedType = nil
+            self:SetSelectionHighlight(selection)
+        end
+    end
+
     for i, item in ipairs(self.sectorItems) do
 
         local theta = (i - 1) * kSectorAngle
@@ -683,6 +913,12 @@ function GUIPingWheel:UpdateWheelLayout(radius)
             icon:SetSize(Vector(iconSize, iconSize, 0))
             icon:SetPosition(Vector(centerX - iconSize / 2, centerY - iconSize / 2, 0))
         end
+    end
+
+    if self.centerImage then
+        local centerSize = radius * kCenterImageScale
+        self.centerImage:SetSize(Vector(centerSize, centerSize, 0))
+        self.centerImage:SetPosition(Vector(-centerSize / 2, -centerSize / 2, 0))
     end
 
     local helpDistance = radius * kSelectionOuterScale + kHelpGap
@@ -709,23 +945,28 @@ function GUIPingWheel:SetWheelVisible(visible)
         icon:SetIsVisible(visible)
     end
 
+    if self.centerImage then
+        self.centerImage:SetIsVisible(visible and not self.minimapMode)
+    end
+
+    local showTexts = visible and not self.minimapMode
     local hasSelection = self.highlightedType ~= nil
     if self.centerText then
-        self.centerText:SetIsVisible(visible and hasSelection)
+        self.centerText:SetIsVisible(showTexts and hasSelection)
     end
     if self.centerDescriptionText then
         local hasDescription = self.centerDescriptionText:GetText() ~= ""
-        self.centerDescriptionText:SetIsVisible(visible and hasSelection and hasDescription)
+        self.centerDescriptionText:SetIsVisible(showTexts and hasSelection and hasDescription)
     end
     if self.helpTopText then
-        self.helpTopText:SetIsVisible(visible)
+        self.helpTopText:SetIsVisible(showTexts)
     end
     if self.helpBottomText then
-        self.helpBottomText:SetIsVisible(visible)
+        self.helpBottomText:SetIsVisible(showTexts)
     end
 
     if self.noTargetText then
-        self.noTargetText:SetIsVisible(visible and self.pingTarget ~= nil and not self.pingTarget.hit or false)
+        self.noTargetText:SetIsVisible(showTexts and self.pingTarget ~= nil and not self.pingTarget.hit or false)
     end
 
     if not visible and self.pingMarker then
@@ -779,10 +1020,14 @@ function GUIPingWheel:SetSelectionHighlight(selectionType)
         local name = PingLabels.Get(key)
         local description = PingLabels.GetDescription(key)
 
-        self.centerText:SetText(name)
+        local maxWidth = self.radiusPixels * kCenterDescriptionWidthScale
+        local nameText = name
+        if maxWidth > 0 then
+            nameText = WordWrap(self.centerText, name, 0, maxWidth, 2)
+        end
+        self.centerText:SetText(nameText)
         self.centerText:SetColor(kSectorTextColor)
 
-        local maxWidth = self.radiusPixels * kCenterDescriptionWidthScale
         local wrapped = ""
         if maxWidth > 0 then
             wrapped = WordWrap(self.centerDescriptionText, description, 0, maxWidth, kCenterDescriptionMaxLines)
@@ -790,7 +1035,7 @@ function GUIPingWheel:SetSelectionHighlight(selectionType)
         self.centerDescriptionText:SetText(wrapped)
         self.centerDescriptionText:SetColor(kSectorTextColor)
 
-        local nameHeight = GetScaledTextHeight(self.centerText, name)
+        local nameHeight = GetScaledTextHeight(self.centerText, nameText)
         local descHeight = GetScaledTextHeight(self.centerDescriptionText, wrapped)
         local gap = descHeight > 0 and kCenterTextGap or 0
         local totalHeight = nameHeight + gap + descHeight
@@ -800,8 +1045,9 @@ function GUIPingWheel:SetSelectionHighlight(selectionType)
 
         self.centerText:SetPosition(Vector(0, nameCenterY, 0))
         self.centerDescriptionText:SetPosition(Vector(0, descCenterY, 0))
-        self.centerText:SetIsVisible(self.wheelOpen)
-        self.centerDescriptionText:SetIsVisible(self.wheelOpen and descHeight > 0)
+        local centerVisible = self.wheelOpen and not self.minimapMode
+        self.centerText:SetIsVisible(centerVisible)
+        self.centerDescriptionText:SetIsVisible(centerVisible and descHeight > 0)
         self.centerBlockBottom = descHeight > 0 and (descCenterY + descHeight / 2) or (nameCenterY + nameHeight / 2)
 
     else
@@ -830,8 +1076,15 @@ function GUIPingWheel:GetSelection()
         return nil, nil
     end
 
-    local screenCenter = Vector(Client.GetScreenWidth() / 2, Client.GetScreenHeight() / 2, 0)
-    local v = screenCenter - self.wheelCenterScreen
+    local selectionOrigin
+    if self.commanderMode then
+        local cursorX, cursorY = Client.GetCursorPosScreen()
+        selectionOrigin = Vector(cursorX, cursorY, 0)
+    else
+        selectionOrigin = Vector(Client.GetScreenWidth() / 2, Client.GetScreenHeight() / 2, 0)
+    end
+
+    local v = selectionOrigin - self.wheelCenterScreen
     local distance = v:GetLength()
     local centerRadius = self.radiusPixels * kCenterZoneRadiusScale
     local outerRadius = self.radiusPixels * kSelectionOuterScale
@@ -855,7 +1108,33 @@ end
 
 function GUIPingWheel:UpdateWheelProjection()
 
-    if not self.wheelOpen or not self.anchorDir then
+    if not self.wheelOpen then
+        return false
+    end
+
+    if self.commanderMode then
+
+        if not self.wheelCenterScreen or self.radiusPixels <= 0 then
+            self.wheelValid = false
+            self:SetWheelVisible(false)
+            return false
+        end
+
+        self.wheelValid = true
+        self:UpdateWheelLayout(self.radiusPixels)
+        self.root:SetPosition(Vector(self.wheelCenterScreen.x, self.wheelCenterScreen.y, 0))
+        self:SetWheelVisible(true)
+
+        local commanderCoords = GetRenderCameraCoords()
+        if commanderCoords then
+            self:UpdatePingTargetMarker(commanderCoords)
+        end
+
+        return true
+
+    end
+
+    if not self.anchorDir then
         return false
     end
 
@@ -951,33 +1230,69 @@ function GUIPingWheel:OpenWheel()
     self.wheelCenterScreen = nil
     self.radiusPixels = 0
     self.pingTarget = nil
+    self.lastCenterLayoutRadius = nil
 
     local player = Client.GetLocalPlayer()
     local teamNumber = PlayerUI_GetTeamNumber()
     local teamType = PlayerUI_GetTeamType()
 
+    self.commanderMode = player ~= nil and player:isa("Commander")
+    self.minimapMode = false
     self.teamNumber = teamNumber
     self.teamType = teamType
-    self.sectorColor, self.sectorHoverColor, self.markerColor = GetWheelTeamColors(teamType)
+    self.sectorColor, self.sectorHoverColor, self.markerColor, self.centerColor = GetWheelTeamColors(teamType)
 
     if self.pingMarker then
         self.pingMarker:SetColor(self.markerColor)
     end
+    if self.centerImage then
+        self.centerImage:SetColor(self.centerColor)
+    end
 
     self:ResetSectorHighlight()
 
-    self:AcquirePingTarget(coords)
-    self:UpdateWheelProjection()
+    if self.commanderMode then
 
-    -- Keep the old click/attack protection for this step.
-    Input_ReleaseBinding("PrimaryAttack")
-    Input_ReleaseBinding("SecondaryAttack")
+        local cursorX, cursorY = Client.GetCursorPosScreen()
+        local mmX, mmY = GetMinimapCursorInfo(cursorX, cursorY)
+        self.wheelCenterScreen = Vector(cursorX, cursorY, 0)
+
+        if mmX ~= nil then
+            self.minimapMode = true
+            self.radiusPixels = GUIScale(kCommanderMinimapWheelRadius) * kPingWheelScale
+            self:AcquireCommanderMinimapPingTarget(mmX, mmY)
+        else
+            self.radiusPixels = GUIScale(kCommanderWheelRadius) * kPingWheelScale
+            self:AcquireCommanderPingTarget(cursorX, cursorY)
+        end
+
+        self.wheelValid = true
+        self:UpdateWheelLayout(self.radiusPixels)
+        self:ApplyWheelLayers()
+        self.root:SetPosition(Vector(cursorX, cursorY, 0))
+        self:SetWheelVisible(true)
+        self:UpdatePingTargetMarker(coords)
+
+    else
+
+        self:ApplyWheelLayers()
+        self:AcquirePingTarget(coords)
+        self:UpdateWheelProjection()
+
+    end
+
+    -- Keep the old click/attack protection only for on-foot pings.
+    if not self.commanderMode then
+        Input_ReleaseBinding("PrimaryAttack")
+        Input_ReleaseBinding("SecondaryAttack")
+    end
 
     DebugPrint(kTag .. " OPEN t=" .. FormatTime()
         .. " class=" .. GetPlayerClassLabel(player)
         .. " team=" .. tostring(teamNumber)
         .. " teamType=" .. tostring(teamType)
         .. " sectors=" .. tostring(kSectorCount)
+        .. " commander=" .. tostring(self.commanderMode)
         .. " anchorDir=" .. FormatVector(self.anchorDir)
         .. " distance=" .. tostring(kAnchorDistance)
         .. " selectionOuter=" .. string.format("%.1f", self.radiusPixels * kSelectionOuterScale)
@@ -998,6 +1313,9 @@ function GUIPingWheel:CloseWheel(reason)
 
     self.wheelOpen = false
     self.wheelValid = false
+    self.commanderMode = false
+    self.minimapMode = false
+    self:ApplyWheelLayers()
     self.pollFalseCount = 0
     self.anchorDir = nil
     self.wheelCenterScreen = nil

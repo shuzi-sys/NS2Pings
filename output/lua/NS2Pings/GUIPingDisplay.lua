@@ -2,6 +2,7 @@
 -- Provisional 2D sprite: a flat square with the type name and distance.
 
 Script.Load("lua/NS2Pings/PingLabels.lua")
+Script.Load("lua/NS2Pings/PingSounds.lua")
 
 class 'GUIPingDisplay' (GUIScript)
 
@@ -12,7 +13,7 @@ local DEBUG = NS2PINGS_DEBUG ~= false
 local kMaxActivePings = 8
 local kPingDisplayDuration = 10
 local kPingShapeSize = GUIScale(16)
-local kPingIconSizeScale = 0.9
+local kPingIconSizeScale = 1.8
 local kPingScreenMargin = GUIScale(24)
 local kPingLineGap = GUIScale(3)
 local kPingShapeTextGap = GUIScale(6)
@@ -344,6 +345,12 @@ local function CreatePingItems(ping)
     ping.blockTop = blockTop
     ping.blockBottom = blockBottom
 
+    -- Created here so the existing NS2PingsPingShow handler triggers the ping
+    -- and its positional client sound together, with no extra network message.
+    if PingSounds and PingSounds.Play then
+        ping.soundInstance = PingSounds.Play(ping.pingType, ping.point)
+    end
+
     ApplyPingShapeVisibility(ping)
 end
 
@@ -384,6 +391,12 @@ end
 function GUIPingDisplay:DestroyPing(ping, reason)
     if not ping then
         return
+    end
+    if ping.soundInstance then
+        if Client and Client.DestroySoundEffect then
+            Client.DestroySoundEffect(ping.soundInstance)
+        end
+        ping.soundInstance = nil
     end
     if ping.root then
         GUI.DestroyItem(ping.root)
