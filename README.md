@@ -12,8 +12,7 @@ An enhanced communication system for Natural Selection 2.
 
 <br>
 
-<!-- Replace with your actual gameplay screenshot -->
-<img src="docs/images/hero.png" width="85%" alt="Advanced Ping System demonstration">
+<img src="images/hero.png" width="85%" alt="Advanced Ping System demonstration">
 
 <br>
 
@@ -43,8 +42,20 @@ Pings can be triggered from three different perspectives:
 - Debug mode for testing purposes
 
 ## Demonstrations
-
-Todo
+Ping wheel featuring 9 pings (Including center for blank markers)
+<img src="images/wheel.gif" width="85%" alt="First person pingwheel demonstration">
+Ping through your map too!
+<img src="images/mapfeature.gif" width="100%" alt="Map pingwheel demonstration">
+Commanders are also allowed to ping
+<img src="images/pingascommanderfeature.gif" width="100%" alt="Commander pingwheel demonstration">
+And they can do it as well on their minimap!
+<img src="images/pingthroughcommanderminmapfeature.gif" width="100%" alt="Commander minimap pingwheel demonstration">
+A smart indicator for obstruction
+<img src="images/obstructionindicatorfeature.gif" width="100%" alt="Obstruction indicator demonstration">
+Fully integrated with NS2 hud elements, so it never leaves your screen!
+<img src="images/followfeature.gif" width="100%" alt="Always-in-screen demonstration">
+Colors change between teams!
+<img src="images/differentcolors.png" width="100%" alt="Color for each team">
 
 ## Installation
 
