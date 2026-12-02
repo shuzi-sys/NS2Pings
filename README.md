@@ -53,3 +53,11 @@ Just subscribe to the plugin's official steam page https://steamcommunity.com/sh
 ## Configuration
 
 Todo
+
+## Todo list:
+1 - Add a settings option inside ns2 official settings menu for opacity, Element tweaking (enable or disable), size, volume (sound), style (simplified wheel or detailed wheel), move through offset (allows for a certain offset so you can slide your mouse well after the section and still have it triggered), keybindings, wheel customization (will add a few more pings in the future and allow them to be replaced in the wheel), colorblind support, multilanguage compatibility (with every single language in the game) and ping duration.
+2 - Add custom sounds for each ping
+3 - Add custom sounds when hovering pings (may use official ns2 sounds though ns1 sounds are tempting for this scenario...)
+4 - Cooldowns (server settings for managing cooldowns and different policies for allowing pings without spam)
+5 - Muting (So pings of a certain person vanish when you mute them) (I understand it's a communication mod and it wouldnt make much sense, but i try to remain as close as possible to real game rules so the plugin feels as close as possible to the official game)
+6 - Probably a 2D asset printed above the ground of the desired ping position so it's more visible, though it's an overkill given the many indicators it already features (but it still could be an option that can be toggled)
