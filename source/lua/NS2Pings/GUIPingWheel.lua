@@ -2,6 +2,8 @@
 -- crosshair-based selection.
 
 Script.Load("lua/NS2Pings/PingLabels.lua")
+Script.Load("lua/NS2Pings/PingConfig.lua")
+Script.Load("lua/NS2Pings/NS2PingsVanillaPing.lua")
 
 class 'GUIPingWheel' (GUIScript)
 
@@ -39,7 +41,7 @@ local kSectorCount = 8
 local kSectorAngle = 2 * math.pi / kSectorCount
 local kCenterZoneRadiusScale = 0.52
 local kSectorOuterRadiusScale = 1.0
-local kSelectionOuterScale = 1.35
+local kSelectionOuterScale = 1.9
 local kWedgeTexture = "ui/sector_wedge_crop.dds"
 -- Wedge marker geometry, relative to the wheel radius (Rout).
 local kSectorWedgeWidthScale = 1.0667
@@ -221,6 +223,11 @@ local function GetBigMapCursorInfo()
     end
 
     return withinX / size.x, withinY / size.y, cursorX, cursorY
+end
+
+local function ClampWheelRadius(radius)
+    local minDim = math.min(Client.GetScreenWidth(), Client.GetScreenHeight())
+    return Clamp(radius, minDim * 0.03, minDim * 0.45)
 end
 
 function GUIPingWheel:IsBigMapPingContext()
@@ -438,16 +445,64 @@ function GUIPingWheel:ApplyWheelLayers()
 
 end
 
+function GUIPingWheel:RefreshWheelSlots()
+
+    if not self.slotKeys or not self.sectorIcons then
+        return
+    end
+
+    local changed = false
+    local newKeys = {}
+    for i = 1, kSectorCount do
+        local key = PingConfig.GetWheelSlotKey(i)
+        newKeys[i] = key
+        if key ~= self.slotKeys[i] then
+            changed = true
+        end
+    end
+
+    if not changed then
+        return
+    end
+
+    self.slotKeys = newKeys
+    for i = 1, kSectorCount do
+        self.slotEnabled[i] = newKeys[i] ~= nil
+        if self.sectorIcons[i] then
+            GUI.DestroyItem(self.sectorIcons[i])
+            self.sectorIcons[i] = nil
+        end
+        local key = newKeys[i]
+        if key then
+            local iconPath = PingLabels.GetIcon(key)
+            if not iconPath and key == "marker" then
+                iconPath = "ui/ping_square.dds"
+            end
+            if iconPath and CheckPingIcon(iconPath) then
+                self.sectorIcons[i] = CreateSectorIcon(self.root, iconPath, PingLabels.GetColor(key))
+            end
+        end
+    end
+
+end
+
 function GUIPingWheel:Initialize()
 
     self.wheelOpen = false
     self.wheelValid = false
     self.commanderMode = false
     self.minimapMode = false
+    self.compactMode = false
     self.mapMode = false
     self.mapCursorOwned = false
     self.mapCursorToggleConsumed = false
     self.mapFooterText = nil
+    self.openKeyDown = nil
+    self.latchKey = nil
+    self.quickKeyDown = {}
+    -- Physical key state seen by this script. This bridges the gap when
+    -- another GUI consumes a key-down before InputHandler updates _keyState.
+    self.heldKeys = {}
     NS2Pings_MapCursorActive = false
     self.waitForPUp = false
     self.latchFalseCount = 0
@@ -470,6 +525,14 @@ function GUIPingWheel:Initialize()
     self.root:SetLayer(kGUILayerPlayerHUD)
     self.root:SetIsVisible(false)
 
+    self.slotKeys = {}
+    self.slotEnabled = {}
+    for i = 1, kSectorCount do
+        local key = PingConfig.GetWheelSlotKey(i)
+        self.slotKeys[i] = key
+        self.slotEnabled[i] = key ~= nil
+    end
+
     self.sectorItems = {}
     for i = 1, kSectorCount do
         self.sectorItems[i] = CreateWedge(self.root, kSectorColor)
@@ -477,10 +540,15 @@ function GUIPingWheel:Initialize()
 
     self.sectorIcons = {}
     for i = 1, kSectorCount do
-        local key = PingLabels.GetSectorKey(i)
-        local iconPath = PingLabels.GetIcon(key)
-        if iconPath and CheckPingIcon(iconPath) then
-            self.sectorIcons[i] = CreateSectorIcon(self.root, iconPath, PingLabels.GetColor(key))
+        local key = self.slotKeys[i]
+        if key then
+            local iconPath = PingLabels.GetIcon(key)
+            if not iconPath and key == "marker" then
+                iconPath = "ui/ping_square.dds"
+            end
+            if iconPath and CheckPingIcon(iconPath) then
+                self.sectorIcons[i] = CreateSectorIcon(self.root, iconPath, PingLabels.GetColor(key))
+            end
         end
     end
 
@@ -547,6 +615,7 @@ function GUIPingWheel:Uninitialize()
     end
 
     self.pingTarget = nil
+    self.heldKeys = {}
 
     DebugPrint(kTag .. " GUIPingWheel uninitialized")
 
@@ -606,7 +675,7 @@ function GUIPingWheel:GetOpenGate()
         if not IsBigMapPingContext() then
             return false, "map_blocked"
         end
-        if not self.mapCursorOwned then
+        if not MouseTracker_GetIsVisible() then
             return false, "map_locked"
         end
         if not self.wheelOpen and not GetBigMapCursorInfo() then
@@ -645,7 +714,10 @@ function GUIPingWheel:ComputeRadiusPixels(coords)
     end
 
     local minDim = math.min(Client.GetScreenWidth(), Client.GetScreenHeight())
-    return Clamp(radius, minDim * kMinRadiusFraction, minDim * kMaxRadiusFraction) * kPingWheelScale
+    local sizeScale = self.compactMode and PingConfig.GetSimplifiedWheelSize() or PingConfig.GetDetailedWheelSize()
+    local finalRadius = Clamp(radius, minDim * kMinRadiusFraction, minDim * kMaxRadiusFraction)
+        * kPingWheelScale * sizeScale
+    return Clamp(finalRadius, minDim * 0.03, minDim * 0.45)
 
 end
 
@@ -929,7 +1001,7 @@ function GUIPingWheel:GetOrCreateMapFooter()
     GUIMakeFontScale(text)
     text:SetColor(Color(1, 1, 1, 0.85))
     text:SetLayer(kMapFooterLayer)
-    text:SetText(kMapFooterText)
+    text:SetText(PingConfig.GetMapFooterText())
     text:SetPosition(Vector(0, GUIScale(-kMapFooterOffsetY), 0))
     text:SetIsVisible(false)
 
@@ -958,7 +1030,12 @@ function GUIPingWheel:UpdateMapFooter()
         return
     end
 
-    self:GetOrCreateMapFooter():SetIsVisible(true)
+    local text = self:GetOrCreateMapFooter()
+    local footerString = PingConfig.GetMapFooterText()
+    if text:GetText() ~= footerString then
+        text:SetText(footerString)
+    end
+    text:SetIsVisible(true)
 
 end
 
@@ -986,6 +1063,56 @@ function GUIPingWheel:UpdateMapPlacement()
     end
 
     self:UpdateMapFooter()
+
+end
+
+function GUIPingWheel:AcquireQuickPingTarget()
+
+    local player = Client.GetLocalPlayer()
+    if not player then
+        return nil
+    end
+
+    if IsBigMapOpenForNonCommander() and MouseTracker_GetIsVisible() then
+        local mmX, mmY = GetBigMapCursorInfo()
+        if not mmX then
+            return nil
+        end
+        self:AcquireMapPingTarget(mmX, mmY)
+        return self.pingTarget
+    end
+
+    local isCommander = player.isa and player:isa("Commander") or false
+    if isCommander then
+        local cursorX, cursorY = Client.GetCursorPosScreen()
+        local mmX, mmY = GetMinimapCursorInfo(cursorX, cursorY)
+        if mmX ~= nil then
+            self:AcquireCommanderMinimapPingTarget(mmX, mmY)
+        else
+            self:AcquireCommanderPingTarget(cursorX, cursorY)
+        end
+        return self.pingTarget
+    end
+
+    local coords = GetRenderCameraCoords()
+    if not coords then
+        return nil
+    end
+    self:AcquirePingTarget(coords)
+    return self.pingTarget
+
+end
+
+function GUIPingWheel:QuickPing(pingType)
+
+    local target = self:AcquireQuickPingTarget()
+    if target and target.hit then
+        Print(kTag .. " QUICK_PING type=" .. tostring(pingType)
+            .. " kind=" .. tostring(target.kind)
+            .. " trace=" .. tostring(target.traceSource)
+            .. " point=" .. FormatVector(target.point))
+        self:SendPingRequest(pingType, target)
+    end
 
 end
 
@@ -1278,7 +1405,7 @@ function GUIPingWheel:UpdateWheelLayout(radius)
         self.centerImage:SetPosition(Vector(-centerSize / 2, -centerSize / 2, 0))
     end
 
-    local helpDistance = radius * kSelectionOuterScale + kHelpGap
+    local helpDistance = radius * self:GetSelectionOuterScale() + kHelpGap
     if self.helpTopText then
         local topHeight = GetScaledTextHeight(self.helpTopText, self.helpTopText:GetText())
         self.helpTopText:SetPosition(Vector(0, -helpDistance - topHeight / 2, 0))
@@ -1294,20 +1421,21 @@ function GUIPingWheel:SetWheelVisible(visible)
 
     self.root:SetIsVisible(visible)
 
-    for _, item in ipairs(self.sectorItems) do
-        item:SetIsVisible(visible)
+    for i, item in ipairs(self.sectorItems) do
+        item:SetIsVisible(visible and self.slotEnabled[i] == true)
     end
 
-    for _, icon in pairs(self.sectorIcons) do
-        icon:SetIsVisible(visible)
+    for i, icon in pairs(self.sectorIcons) do
+        icon:SetIsVisible(visible and self.slotEnabled[i] == true)
     end
 
     if self.centerImage then
-        self.centerImage:SetIsVisible(visible and not self.minimapMode)
+        self.centerImage:SetIsVisible(visible and not self.compactMode)
     end
 
-    local showTexts = visible and not self.minimapMode
+    local showTexts = visible and not self.compactMode
     local hasSelection = self.highlightedType ~= nil
+        and self:GetSlotKey(self.highlightedType) ~= nil
     if self.centerText then
         self.centerText:SetIsVisible(showTexts and hasSelection)
     end
@@ -1357,20 +1485,21 @@ function GUIPingWheel:ResetSectorHighlight()
 
 end
 
-function GUIPingWheel:SetSelectionHighlight(selectionType)
+function GUIPingWheel:SetSelectionHighlight(selectionSlot)
 
-    if selectionType == self.highlightedType then
+    if selectionSlot == self.highlightedType then
         return
     end
-    self.highlightedType = selectionType
+    self.highlightedType = selectionSlot
     local sectorColor = self.sectorColor or kSectorColor
     local sectorHoverColor = self.sectorHoverColor or kSectorHoverColor
 
     for i, item in ipairs(self.sectorItems) do
-        item:SetColor(i == selectionType and sectorHoverColor or sectorColor)
+        local highlighted = self.slotEnabled[i] == true and i == selectionSlot
+        item:SetColor(highlighted and sectorHoverColor or sectorColor)
     end
 
-    local key = selectionType ~= nil and PingLabels.GetTypeKey(selectionType) or nil
+    local key = selectionSlot ~= nil and self:GetSlotKey(selectionSlot) or nil
 
     if key then
 
@@ -1402,7 +1531,7 @@ function GUIPingWheel:SetSelectionHighlight(selectionType)
 
         self.centerText:SetPosition(Vector(0, nameCenterY, 0))
         self.centerDescriptionText:SetPosition(Vector(0, descCenterY, 0))
-        local centerVisible = self.wheelOpen and not self.minimapMode
+        local centerVisible = self.wheelOpen and not self.compactMode
         self.centerText:SetIsVisible(centerVisible)
         self.centerDescriptionText:SetIsVisible(centerVisible and descHeight > 0)
         self.centerBlockBottom = descHeight > 0 and (descCenterY + descHeight / 2) or (nameCenterY + nameHeight / 2)
@@ -1427,10 +1556,41 @@ function GUIPingWheel:SetSelectionHighlight(selectionType)
 
 end
 
-function GUIPingWheel:GetSelection()
+function GUIPingWheel:GetSlotKey(slot)
+    if slot == 0 then
+        return PingConfig.GetWheelCenterKey()
+    end
+    return self.slotKeys and self.slotKeys[slot] or nil
+end
+
+function GUIPingWheel:GetSelectionOuterScale()
+    return PingConfig.GetSelectionOuterScale()
+end
+
+function GUIPingWheel:IsOfficialPingKey(key)
+
+    if not key or not PingConfig.GetSuppressVanillaPing() then
+        return false
+    end
+
+    if not GetIsBinding then
+        return false
+    end
+
+    return GetIsBinding(key, "PingLocation")
+
+end
+
+function GUIPingWheel:ClaimOfficialPing(key, down)
+    if down and self:IsOfficialPingKey(key) and NS2PingsVanillaPing then
+        NS2PingsVanillaPing.SuppressNext(key, down)
+    end
+end
+
+function GUIPingWheel:GetSelectedSlot()
 
     if not self.wheelOpen or not self.wheelValid or not self.wheelCenterScreen or self.radiusPixels <= 0 then
-        return nil, nil
+        return nil
     end
 
     local selectionOrigin
@@ -1444,22 +1604,40 @@ function GUIPingWheel:GetSelection()
     local v = selectionOrigin - self.wheelCenterScreen
     local distance = v:GetLength()
     local centerRadius = self.radiusPixels * kCenterZoneRadiusScale
-    local outerRadius = self.radiusPixels * kSelectionOuterScale
+    local outerRadius = self.radiusPixels * self:GetSelectionOuterScale()
 
     if distance > outerRadius then
-        return nil, nil
+        return nil
     end
 
     if distance <= centerRadius then
-        return 0, PingLabels.GetTypeKey(0)
+        return 0
     end
 
     local angle = math.atan2(v.y, v.x)
     local angleFromTop = (angle + math.pi / 2) % (2 * math.pi)
     local sectorIndex = math.floor((angleFromTop + kSectorAngle / 2) / kSectorAngle) % kSectorCount
-    local sector = sectorIndex + 1
+    return sectorIndex + 1
 
-    return sector, PingLabels.GetTypeKey(sector)
+end
+
+function GUIPingWheel:GetSelection()
+
+    if not self.wheelOpen or not self.wheelValid then
+        return nil, nil
+    end
+
+    local slot = self:GetSelectedSlot()
+    if slot == nil then
+        return nil, nil
+    end
+
+    local key = self:GetSlotKey(slot)
+    if not key then
+        return nil, nil
+    end
+
+    return PingLabels.typeByKey[key], key
 
 end
 
@@ -1555,7 +1733,7 @@ function GUIPingWheel:UpdateWheelProjection()
             .. " radius=" .. string.format("%.1f", radius)
             .. " centerZoneRadius=" .. string.format("%.1f", radius * kCenterZoneRadiusScale)
             .. " outerRadius=" .. string.format("%.1f", radius * kSectorOuterRadiusScale)
-            .. " selectionOuterRadius=" .. string.format("%.1f", radius * kSelectionOuterScale)
+            .. " selectionOuterRadius=" .. string.format("%.1f", radius * self:GetSelectionOuterScale())
             .. " type=" .. (selectionType and tostring(selectionType) or "none")
             .. " key=" .. (selectionKey and tostring(selectionKey) or "none")
             .. " onScreen=" .. tostring(IsOnScreen(wheelCenter))
@@ -1611,6 +1789,7 @@ function GUIPingWheel:OpenWheel()
     self.commanderMode = isCommander
     self.mapMode = false
     self.minimapMode = false
+    self.compactMode = false
     self.teamNumber = teamNumber
     self.teamType = teamType
     self.sectorColor, self.sectorHoverColor, self.markerColor, self.centerColor = GetWheelTeamColors(teamType)
@@ -1622,6 +1801,7 @@ function GUIPingWheel:OpenWheel()
         self.centerImage:SetColor(self.centerColor)
     end
 
+    self:RefreshWheelSlots()
     self:ResetSectorHighlight()
 
     if self.commanderMode then
@@ -1632,10 +1812,19 @@ function GUIPingWheel:OpenWheel()
 
         if mmX ~= nil then
             self.minimapMode = true
-            self.radiusPixels = GUIScale(kCommanderMinimapWheelRadius) * kPingWheelScale
+            self.compactMode = true
+            self.radiusPixels = ClampWheelRadius(
+                GUIScale(kCommanderMinimapWheelRadius) * kPingWheelScale
+                * PingConfig.GetSimplifiedWheelSize())
             self:AcquireCommanderMinimapPingTarget(mmX, mmY)
         else
-            self.radiusPixels = GUIScale(kCommanderWheelRadius) * kPingWheelScale
+            self.minimapMode = false
+            self.compactMode = PingConfig.IsSimpleWheel()
+            local wheelSize = self.compactMode
+                and PingConfig.GetSimplifiedWheelSize()
+                or PingConfig.GetDetailedWheelSize()
+            self.radiusPixels = ClampWheelRadius(
+                GUIScale(kCommanderWheelRadius) * kPingWheelScale * wheelSize)
             self:AcquireCommanderPingTarget(cursorX, cursorY)
         end
 
@@ -1650,8 +1839,11 @@ function GUIPingWheel:OpenWheel()
 
         self.mapMode = true
         self.minimapMode = true
+        self.compactMode = true
         self.wheelCenterScreen = Vector(mapCursorX, mapCursorY, 0)
-        self.radiusPixels = GUIScale(kMapWheelRadius) * kPingWheelScale
+        self.radiusPixels = ClampWheelRadius(
+            GUIScale(kMapWheelRadius) * kPingWheelScale
+            * PingConfig.GetSimplifiedWheelSize())
         self:AcquireMapPingTarget(mapMMX, mapMMY)
         self.wheelValid = true
         self:UpdateWheelLayout(self.radiusPixels)
@@ -1662,6 +1854,8 @@ function GUIPingWheel:OpenWheel()
 
     else
 
+        self.minimapMode = false
+        self.compactMode = PingConfig.IsSimpleWheel()
         self:ApplyWheelLayers()
         self:AcquirePingTarget(coords)
         self:UpdateWheelProjection()
@@ -1683,7 +1877,7 @@ function GUIPingWheel:OpenWheel()
         .. " mapMode=" .. tostring(self.mapMode)
         .. " anchorDir=" .. FormatVector(self.anchorDir or Vector(0, 0, 0))
         .. " distance=" .. tostring(kAnchorDistance)
-        .. " selectionOuter=" .. string.format("%.1f", self.radiusPixels * kSelectionOuterScale)
+        .. " selectionOuter=" .. string.format("%.1f", self.radiusPixels * self:GetSelectionOuterScale())
         .. " openingDownConsumed=false")
 
     return true
@@ -1704,6 +1898,7 @@ function GUIPingWheel:CloseWheel(reason)
     self.commanderMode = false
     self.mapMode = false
     self.minimapMode = false
+    self.compactMode = false
     self:ApplyWheelLayers()
     self.pollFalseCount = 0
     self.anchorDir = nil
@@ -1714,11 +1909,22 @@ function GUIPingWheel:CloseWheel(reason)
     self:ResetSectorHighlight()
 
     if reason ~= "up" then
+        self.latchKey = self.openKeyDown or self.latchKey or PingConfig.GetKey("OpenWheel")
         self.waitForPUp = true
         self.latchFalseCount = 0
         self.latchBlockCount = 0
         DebugPrint(kTag .. " LATCH SET reason=" .. reason .. " t=" .. string.format("%.3f", now))
     else
+        if self.heldKeys then
+            if self.openKeyDown then
+                self.heldKeys[self.openKeyDown] = false
+            end
+            if self.latchKey then
+                self.heldKeys[self.latchKey] = false
+            end
+        end
+        self.openKeyDown = nil
+        self.latchKey = nil
         self.waitForPUp = false
         self.latchFalseCount = 0
         self.latchBlockCount = 0
@@ -1768,12 +1974,23 @@ end
 
 function GUIPingWheel:SendKeyEvent(key, down)
 
-    if key == InputKey.P then
+    self.heldKeys = self.heldKeys or {}
+    self.heldKeys[key] = down
 
-        if down then
+    local openKey = PingConfig.GetKey("OpenWheel")
+    local mapCursorKey = PingConfig.GetKey("MapCursor")
+    local quickType = PingConfig.GetQuickPingTypeForKey(key)
+    local officialPingKey = self:IsOfficialPingKey(key)
 
-            if self.wheelOpen then
-                -- Repeat while the wheel is already open: consume, do not toggle.
+    if not down and quickType ~= nil then
+        self.quickKeyDown[quickType] = nil
+    end
+
+    -- Wheel already open: resolve on the same key that opened it.
+    if self.wheelOpen then
+
+        if key == self.openKeyDown then
+            if down then
                 self.repeatIgnoredCount = self.repeatIgnoredCount + 1
                 if self.repeatIgnoredCount % kRepeatPrintEvery == 0 then
                     DebugPrint(kTag .. " REPEAT ignored count=" .. tostring(self.repeatIgnoredCount)
@@ -1783,29 +2000,6 @@ function GUIPingWheel:SendKeyEvent(key, down)
                 return true
             end
 
-            local canOpen, reason = self:GetOpenGate()
-            if not canOpen then
-                self:LogBlocked(reason)
-                return false
-            end
-
-            if self.waitForPUp then
-                -- Same physical press after a non-up close: consume, do not reopen.
-                -- The poll in Update clears the latch when P is really released.
-                self.latchBlockCount = self.latchBlockCount + 1
-                return true
-            end
-
-            self:OpenWheel()
-
-            -- The opening P down must reach InputHandler so it sets _keyState[P].
-            -- Repeats and the up are still consumed.
-            return false
-
-        end
-
-        -- P up: resolve the selection, log it, then close. No network yet.
-        if self.wheelOpen then
             self:UpdateWheelProjection()
             local selectionType, selectionKey = self:GetSelection()
             local target = self.pingTarget
@@ -1822,15 +2016,8 @@ function GUIPingWheel:SendKeyEvent(key, down)
                 self:SendPingRequest(selectionType, target)
             end
             self:CloseWheel("up")
-            return true
+            return not officialPingKey
         end
-
-        self.lastBlockedReason = nil
-        return false
-
-    end
-
-    if self.wheelOpen then
 
         if key == InputKey.Escape then
             if down then
@@ -1849,34 +2036,149 @@ function GUIPingWheel:SendKeyEvent(key, down)
             return true
         end
 
-    end
-
-    -- Scroll click unlocks/locks the cursor for ping placement on the regular
-    -- player's big map. This runs before the player's PingLocation handler, so
-    -- returning true keeps the official ping from firing.
-    if key == InputKey.MouseButton2 and not self.wheelOpen then
-
-        if down then
-            if IsBigMapPingContext() then
-                if not MouseTracker_GetIsVisible() then
-                    if self:ShowMapCursor() then
-                        self.mapCursorToggleConsumed = true
-                        return true
-                    end
-                elseif self.mapCursorOwned then
-                    self:HideMapCursor("toggle")
-                    self.mapCursorToggleConsumed = true
-                    return true
-                end
+        if quickType ~= nil then
+            if down then
+                self:ClaimOfficialPing(key, down)
             end
-        elseif self.mapCursorToggleConsumed then
-            self.mapCursorToggleConsumed = false
-            return true
+            return not officialPingKey
         end
 
+        return false
+
+    end
+
+    local mapOpen = IsBigMapOpenForNonCommander()
+    local mapContext = mapOpen and IsBigMapPingContext()
+    local cursorVisible = MouseTracker_GetIsVisible()
+
+    if mapOpen then
+
+        if not mapContext then
+            return false
+        end
+
+        -- First press on the shared unlock/ping key only unlocks the cursor.
+        if not cursorVisible then
+            if not down and key == mapCursorKey and self.mapCursorToggleConsumed then
+                self.mapCursorToggleConsumed = false
+                return not officialPingKey
+            end
+            if down and key == mapCursorKey then
+                if self.mapCursorToggleConsumed then
+                    return true
+                end
+                if self:ShowMapCursor() then
+                    self.mapCursorToggleConsumed = true
+                    self:ClaimOfficialPing(key, down)
+                end
+                return not officialPingKey
+            end
+            return false
+        end
+
+        if down then
+            -- Ignore OS key repeats from the same press that just unlocked the
+            -- cursor. A real second press is required to open the wheel.
+            if key == mapCursorKey and self.mapCursorToggleConsumed then
+                return true
+            end
+
+            if quickType ~= nil then
+                if not self.quickKeyDown[quickType] then
+                    self.quickKeyDown[quickType] = true
+                    self:ClaimOfficialPing(key, down)
+                    self:QuickPing(quickType)
+                end
+                return not officialPingKey
+            end
+
+            if key == openKey then
+                local canOpen, reason = self:GetOpenGate()
+                if not canOpen then
+                    self:LogBlocked(reason)
+                    return false
+                end
+                if self.waitForPUp then
+                    self.latchBlockCount = self.latchBlockCount + 1
+                    return true
+                end
+                if self:OpenWheel() then
+                    self.openKeyDown = key
+                    self:ClaimOfficialPing(key, down)
+                end
+                return false
+            end
+
+            if key == mapCursorKey and self.mapCursorOwned then
+                self:HideMapCursor("toggle")
+                self.mapCursorToggleConsumed = true
+                self:ClaimOfficialPing(key, down)
+                return not officialPingKey
+            end
+        else
+            if key == mapCursorKey and self.mapCursorToggleConsumed then
+                self.mapCursorToggleConsumed = false
+                return not officialPingKey
+            end
+            if quickType ~= nil then
+                return not officialPingKey
+            end
+        end
+
+        return false
+
+    end
+
+    if down then
+
+        if quickType ~= nil then
+            if not self.quickKeyDown[quickType] then
+                self.quickKeyDown[quickType] = true
+                self:ClaimOfficialPing(key, down)
+                self:QuickPing(quickType)
+            end
+            return not officialPingKey
+        end
+
+        if key == openKey then
+            local canOpen, reason = self:GetOpenGate()
+            if not canOpen then
+                self:LogBlocked(reason)
+                return false
+            end
+            if self.waitForPUp then
+                self.latchBlockCount = self.latchBlockCount + 1
+                return true
+            end
+            if self:OpenWheel() then
+                self.openKeyDown = key
+                self:ClaimOfficialPing(key, down)
+            end
+            return false
+        end
+
+    elseif quickType ~= nil then
+        return not officialPingKey
     end
 
     return false
+
+end
+
+function GUIPingWheel:IsPollKeyDown(key)
+
+    if key == nil then
+        return false
+    end
+
+    if Input_GetIsKeyDown(key) then
+        return true
+    end
+
+    -- Another GUI can consume a key-down before InputHandler updates
+    -- _keyState. Use the state we saw in SendKeyEvent to keep a held wheel
+    -- open in that case.
+    return self.heldKeys ~= nil and self.heldKeys[key] == true
 
 end
 
@@ -1886,19 +2188,25 @@ function GUIPingWheel:Update(deltaTime)
     -- wheel is closed.
     self:UpdateMapPlacement()
 
-    -- Poll is the primary source of truth for the physical key state.
-    local pDown = Input_GetIsKeyDown(InputKey.P)
+    -- Poll is the primary source of truth for the physical key state. The
+    -- opening key is configurable, so it cannot be hardcoded to P anymore.
+    local pollKey = self.openKeyDown or self.latchKey or PingConfig.GetKey("OpenWheel")
+    local keyDown = self:IsPollKeyDown(pollKey)
 
-    -- The latch is reset by the poll, not only by the P up event.
+    -- The latch is reset by the poll, not only by the key-up event.
     if self.waitForPUp then
-        if pDown then
+        if keyDown then
             self.latchFalseCount = 0
         else
             self.latchFalseCount = self.latchFalseCount + 1
             if self.latchFalseCount >= kPollFalseReadingsToClose then
                 self.waitForPUp = false
                 self.latchFalseCount = 0
-                DebugPrint(kTag .. " LATCH RESET poll P=false t=" .. FormatTime()
+                self.latchKey = nil
+                if not self.wheelOpen then
+                    self.openKeyDown = nil
+                end
+                DebugPrint(kTag .. " LATCH RESET poll key=false t=" .. FormatTime()
                     .. " blockedDowns=" .. tostring(self.latchBlockCount))
             end
         end
@@ -1918,8 +2226,12 @@ function GUIPingWheel:Update(deltaTime)
     local valid = self:UpdateWheelProjection()
 
     if valid then
-        local selectionType = self:GetSelection()
-        self:SetSelectionHighlight(selectionType)
+        local slot = self:GetSelectedSlot()
+        if slot ~= nil and self:GetSlotKey(slot) then
+            self:SetSelectionHighlight(slot)
+        else
+            self:SetSelectionHighlight(nil)
+        end
     else
         self:SetSelectionHighlight(nil)
     end
@@ -1931,7 +2243,7 @@ function GUIPingWheel:Update(deltaTime)
         return
     end
 
-    if pDown then
+    if keyDown then
         self.pollFalseCount = 0
     else
         self.pollFalseCount = self.pollFalseCount + 1

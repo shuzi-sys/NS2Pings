@@ -2,5 +2,6 @@ modEntry = {
     Shared = "lua/NS2Pings/SharedEntry.lua",
     Client = "lua/NS2Pings/ClientEntry.lua",
     Server = "lua/NS2Pings/ServerEntry.lua",
+    FileHooks = "lua/NS2Pings/FileHooks.lua",
     Priority = 10
 }

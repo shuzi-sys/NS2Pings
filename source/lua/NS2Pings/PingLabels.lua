@@ -13,6 +13,44 @@ PingLabels.sectorKeys = {
     "spotted",
 }
 
+-- Canonical ping types. Type 0 is the center marker; types 1..8 match the
+-- eight wheel sectors.
+PingLabels.typeKeys = {
+    "marker",
+    "caution",
+    "push",
+    "on_my_way",
+    "lets_fight",
+    "help",
+    "scan_vision",
+    "enemy_missing",
+    "spotted",
+}
+
+PingLabels.typeByKey = {
+    marker = 0,
+    caution = 1,
+    push = 2,
+    on_my_way = 3,
+    lets_fight = 4,
+    help = 5,
+    scan_vision = 6,
+    enemy_missing = 7,
+    spotted = 8,
+}
+
+PingLabels.keyByType = {
+    [0] = "marker",
+    [1] = "caution",
+    [2] = "push",
+    [3] = "on_my_way",
+    [4] = "lets_fight",
+    [5] = "help",
+    [6] = "scan_vision",
+    [7] = "enemy_missing",
+    [8] = "spotted",
+}
+
 PingLabels.labels = {
     caution = "Caution",
     push = "Push",

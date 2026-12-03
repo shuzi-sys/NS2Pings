@@ -2,6 +2,7 @@
 -- Provisional 2D sprite: a flat square with the type name and distance.
 
 Script.Load("lua/NS2Pings/PingLabels.lua")
+Script.Load("lua/NS2Pings/PingConfig.lua")
 Script.Load("lua/NS2Pings/PingSounds.lua")
 Script.Load("lua/NS2Pings/PingMinimapMarkers.lua")
 
@@ -215,6 +216,14 @@ local function CheckPingIcon(textureName)
 end
 
 local function ApplyPingShapeVisibility(ping)
+
+    if not ping.showShape then
+        if ping.squareItem then ping.squareItem:SetIsVisible(false) end
+        if ping.triangleItem then ping.triangleItem:SetIsVisible(false) end
+        if ping.fallbackItem then ping.fallbackItem:SetIsVisible(false) end
+        return
+    end
+
     local textures = CheckPingTextures()
     local shape = ping.shape or "triangle"
     local showSquare = shape == "square" and textures.square and ping.squareItem ~= nil
@@ -231,6 +240,7 @@ local function ApplyPingShapeVisibility(ping)
 end
 
 local function CreatePingItems(ping)
+
     local root = GetGUIManager():CreateGraphicItem()
     root:SetAnchor(GUIItem.Left, GUIItem.Top)
     root:SetSize(Vector(0, 0, 0))
@@ -240,27 +250,38 @@ local function CreatePingItems(ping)
     local textures = CheckPingTextures()
     local color = GetTeamColor(ping.team)
 
+    local showShape = PingConfig.GetWorldShowShape()
+    local showIcon = PingConfig.GetWorldShowIcon()
+    local showName = PingConfig.GetWorldShowName()
+    local showType = PingConfig.GetWorldShowType() and kShowPingTypeText
+    local showDistance = PingConfig.GetWorldShowDistance()
+    local showLocation = PingConfig.GetWorldShowLocation()
+
     local squareItem = nil
-    if textures.square then
-        squareItem = CreatePingIcon(root, kPingSquareTexture, color)
-        squareItem:SetPosition(Vector(-kPingShapeSize / 2, -kPingShapeSize / 2, 0))
-    end
-
     local triangleItem = nil
-    if textures.triangle then
-        triangleItem = CreatePingIcon(root, kPingTriangleTexture, color)
-        -- The texture points down; put the bottom edge at the ping point.
-        triangleItem:SetPosition(Vector(-kPingShapeSize / 2, -kPingShapeSize, 0))
+    local fallbackItem = nil
+    if showShape then
+        if textures.square then
+            squareItem = CreatePingIcon(root, kPingSquareTexture, color)
+            squareItem:SetPosition(Vector(-kPingShapeSize / 2, -kPingShapeSize / 2, 0))
+        end
+
+        if textures.triangle then
+            triangleItem = CreatePingIcon(root, kPingTriangleTexture, color)
+            -- The texture points down; put the bottom edge at the ping point.
+            triangleItem:SetPosition(Vector(-kPingShapeSize / 2, -kPingShapeSize, 0))
+        end
+
+        -- Old flat square, used only when a texture is missing.
+        fallbackItem = CreatePingIcon(root, nil, color)
+        fallbackItem:SetPosition(Vector(-kPingShapeSize / 2, -kPingShapeSize / 2, 0))
     end
 
-    -- Old flat square, used only when a texture is missing.
-    local fallbackItem = CreatePingIcon(root, nil, color)
-    fallbackItem:SetPosition(Vector(-kPingShapeSize / 2, -kPingShapeSize / 2, 0))
-
-    -- Layout is measured from the real scaled text height. Use the largest
-    -- shape extents so the block does not move when the shape changes.
-    local shapeTop = -kPingShapeSize
-    local shapeBottom = kPingShapeSize / 2
+    -- Layout is measured from the real scaled text height. With the shape
+    -- enabled, keep the historical layout; without it, stack the remaining
+    -- elements around the ping point.
+    local shapeTop = showShape and -kPingShapeSize or 0
+    local shapeBottom = showShape and kPingShapeSize / 2 or 0
     local blockTop = shapeTop
     local blockBottom = shapeBottom
 
@@ -269,7 +290,7 @@ local function CreatePingItems(ping)
     local iconItem = nil
     local iconSize = kPingShapeSize * kPingIconSizeScale
     local iconTop = nil
-    if iconPath and CheckPingIcon(iconPath) then
+    if showIcon and iconPath and CheckPingIcon(iconPath) then
         iconItem = CreatePingIcon(root, iconPath, PingLabels.GetColor(iconKey), iconSize)
         local iconCenterY = shapeTop - kPingShapeNameGap - iconSize / 2
         iconItem:SetPosition(Vector(-iconSize / 2, iconCenterY - iconSize / 2, 0))
@@ -279,7 +300,7 @@ local function CreatePingItems(ping)
 
     local nameText = nil
     local nameWidth = 0
-    if ping.sourceName and ping.sourceName ~= "" then
+    if showName and ping.sourceName and ping.sourceName ~= "" then
         nameText = CreateText(root, kNeutralFontColor)
         nameText:SetText(ping.sourceName)
         local nameHeight = GetScaledTextHeight(nameText, ping.sourceName)
@@ -294,7 +315,7 @@ local function CreatePingItems(ping)
 
     local typeText = nil
     local typeWidth = 0
-    if kShowPingTypeText then
+    if showType then
         typeText = CreateText(root, kNeutralFontColor)
         local typeString = PingLabels.Get(PingLabels.GetTypeKey(ping.pingType))
         typeText:SetText(typeString)
@@ -306,20 +327,24 @@ local function CreatePingItems(ping)
         cursorY = typeCenterY + typeHeight / 2 + kPingLineGap
     end
 
-    local distanceText = CreateText(root, kNeutralFontColor)
-    local distanceTemplate = PingLabels.Get("distance_units")
-    local distanceString = string.format(distanceTemplate, 0)
-    distanceText:SetText(distanceString)
-    local distanceHeight = GetScaledTextHeight(distanceText, distanceString)
-    local distanceMaxWidth = GetScaledTextWidth(distanceText, string.format(distanceTemplate, 9999))
-    local distanceCenterY = cursorY + distanceHeight / 2
-    distanceText:SetPosition(Vector(0, distanceCenterY, 0))
-    blockBottom = math.max(blockBottom, distanceCenterY + distanceHeight / 2)
-    cursorY = distanceCenterY + distanceHeight / 2 + kPingLineGap
+    local distanceText = nil
+    local distanceMaxWidth = 0
+    if showDistance then
+        distanceText = CreateText(root, kNeutralFontColor)
+        local distanceTemplate = PingLabels.Get("distance_units")
+        local distanceString = string.format(distanceTemplate, 0)
+        distanceText:SetText(distanceString)
+        local distanceHeight = GetScaledTextHeight(distanceText, distanceString)
+        distanceMaxWidth = GetScaledTextWidth(distanceText, string.format(distanceTemplate, 9999))
+        local distanceCenterY = cursorY + distanceHeight / 2
+        distanceText:SetPosition(Vector(0, distanceCenterY, 0))
+        blockBottom = math.max(blockBottom, distanceCenterY + distanceHeight / 2)
+        cursorY = distanceCenterY + distanceHeight / 2 + kPingLineGap
+    end
 
     local locationText = nil
     local locationWidth = 0
-    if ping.locationName and ping.locationName ~= "" then
+    if showLocation and ping.locationName and ping.locationName ~= "" then
         locationText = CreateText(root, kNeutralFontColor)
         locationText:SetText(ping.locationName)
         local locationHeight = GetScaledTextHeight(locationText, ping.locationName)
@@ -330,6 +355,12 @@ local function CreatePingItems(ping)
     end
 
     ping.root = root
+    ping.showShape = showShape
+    ping.showIcon = showIcon
+    ping.showName = showName
+    ping.showType = showType
+    ping.showDistance = showDistance
+    ping.showLocation = showLocation
     ping.squareItem = squareItem
     ping.triangleItem = triangleItem
     ping.fallbackItem = fallbackItem
@@ -525,7 +556,7 @@ end
 
 function GUIPingDisplay:UpdatePingLOS(ping, coords, now)
 
-    if not kEnablePingLOS then
+    if not kEnablePingLOS or not ping.showShape then
         return
     end
 
@@ -603,14 +634,16 @@ function GUIPingDisplay:Update(deltaTime)
             table.remove(self.pings, i)
             self:DestroyPing(ping, "expired")
         elseif ping.root then
-            if kEnablePingLOS and now >= ping.nextLOSAt then
+            if kEnablePingLOS and ping.showShape and now >= ping.nextLOSAt then
                 ping.nextLOSAt = now + kPingLOSInterval
                 self:UpdatePingLOS(ping, coords, now)
             end
 
-            local distance = (ping.point - coords.origin):GetLength()
-            local distanceString = string.format(PingLabels.Get("distance_units"), math.floor(distance + 0.5))
-            ping.distanceText:SetText(distanceString)
+            if ping.distanceText then
+                local distance = (ping.point - coords.origin):GetLength()
+                local distanceString = string.format(PingLabels.Get("distance_units"), math.floor(distance + 0.5))
+                ping.distanceText:SetText(distanceString)
+            end
 
             local distanceWidth = ping.distanceMaxWidth or 0
             local blockWidth = math.max(kPingShapeSize, ping.iconSize or 0, ping.nameWidth or 0, ping.typeWidth or 0, distanceWidth, ping.locationWidth or 0)
@@ -634,7 +667,9 @@ function GUIPingDisplay:Update(deltaTime)
             if ping.typeText then
                 ping.typeText:SetIsVisible(true)
             end
-            ping.distanceText:SetIsVisible(true)
+            if ping.distanceText then
+                ping.distanceText:SetIsVisible(true)
+            end
             if ping.locationText then
                 ping.locationText:SetIsVisible(true)
             end
