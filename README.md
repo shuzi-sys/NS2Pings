@@ -12,7 +12,7 @@ An enhanced communication system for Natural Selection 2.
 
 <br>
 
-<img src="images/hero.png" width="45%" height="45%" alt="Advanced Ping System demonstration">
+<img src="images/hero.jpg" width="45%" height="45%" alt="Advanced Ping System demonstration">
 
 <br>
 
