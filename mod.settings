@@ -1,9 +1,9 @@
 name        = "NS2 Pings"
 source_dir  = "source"
 output_dir  = "output"
-description = "NS2 Pings"
+description = "Advanced Ping System"
 image       = "C:/Users/alain/Desktop/ns2pings.jpg"
-tag_modtype = "Map"
+tag_modtype = "Gameplay Tweak"
 tag_support = "Must be run on Server"
 publish_id = 3849514189
 visibility  = "public"

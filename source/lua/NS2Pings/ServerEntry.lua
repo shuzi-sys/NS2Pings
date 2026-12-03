@@ -1,6 +1,7 @@
 -- NS2Pings server entry: validates ping requests, then emits display pings.
 -- Step (c): client -> server request.
--- Step (d1): server -> same team + spectators. No cooldown yet.
+-- Step (d1): server -> same team + spectators.
+-- Step (g): per-player token bucket (max 5, one token every 2 seconds).
 
 local kTag = "[NS2PINGS]"
 
@@ -31,6 +32,35 @@ local function IsFiniteVector(v)
 end
 
 local gNextPingId = 1
+
+-- Per-player ping token bucket: at most 5 pings, one token regenerated every
+-- 2 seconds. Keyed by the player entity; weak keys let disconnected players be
+-- collected without an explicit cleanup hook.
+local kPingBucketMax = 5
+local kPingBucketRegenInterval = 2
+local gPingBuckets = setmetatable({}, { __mode = "k" })
+
+local function GetPingBucket(player, now)
+
+    local bucket = gPingBuckets[player]
+    if not bucket then
+        bucket = {
+            tokens = kPingBucketMax,
+            lastUpdate = now,
+        }
+        gPingBuckets[player] = bucket
+        return bucket
+    end
+
+    local elapsed = now - bucket.lastUpdate
+    if elapsed > 0 then
+        bucket.tokens = math.min(kPingBucketMax, bucket.tokens + elapsed / kPingBucketRegenInterval)
+        bucket.lastUpdate = now
+    end
+
+    return bucket
+
+end
 
 local function AddPingRecipient(recipients, seen, recipient)
     if not recipient then
@@ -81,10 +111,21 @@ local function FormatTeamList(recipientTeams)
     return table.concat(teams, ",")
 end
 
--- Step (g) hook: add the cooldown/rate limit here later. Returning false
--- rejects the request; today every valid request is accepted.
+-- Step (g): per-player ping cooldown. Only valid requests reach this point, so
+-- invalid messages never consume a token.
 local function AcceptPing(player, pingType, kind, point, normal)
-    return true
+
+    local now = Shared.GetTime()
+    local bucket = GetPingBucket(player, now)
+
+    if bucket.tokens < 1 then
+        local wait = (1 - bucket.tokens) * kPingBucketRegenInterval
+        return false, string.format("cooldown tokens=%.2f wait=%.2fs", bucket.tokens, wait)
+    end
+
+    bucket.tokens = bucket.tokens - 1
+    return true, "ok"
+
 end
 
 local function RejectPing(reason, player)
@@ -133,8 +174,9 @@ local function OnNS2PingsPing(client, message)
         return RejectPing("no_team team=" .. tostring(teamNumber) .. " teamType=" .. tostring(teamType), player)
     end
 
-    if not AcceptPing(player, pingType, kind, point, normal) then
-        return RejectPing("not_accepted", player)
+    local accepted, acceptReason = AcceptPing(player, pingType, kind, point, normal)
+    if not accepted then
+        return RejectPing(acceptReason or "not_accepted", player)
     end
 
     Print(kTag .. " PING_REQUEST player=" .. tostring(player:GetName())
