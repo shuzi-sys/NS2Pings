@@ -2,8 +2,9 @@
 -- Step (c): client -> server request.
 -- Step (d1): server -> same team + spectators.
 -- Step (g): per-player token bucket (max 5, one token every 2 seconds).
-
 local kTag = "[NS2PINGS]"
+
+Script.Load("lua/NS2Pings/PingActionDefs.lua")
 
 local kPingTypeMin = 0
 local kPingTypeMax = 8
@@ -17,28 +18,29 @@ local function FormatVector(v)
 end
 
 local function IsFiniteNumber(value)
-    return type(value) == "number"
-        and value == value
-        and value ~= math.huge
-        and value ~= -math.huge
+    return type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
 end
 
 local function IsFiniteVector(v)
     if not v then
         return false
     end
-    local ok, x, y, z = pcall(function() return v.x, v.y, v.z end)
+    local ok, x, y, z = pcall(function()
+        return v.x, v.y, v.z
+    end)
     return ok and IsFiniteNumber(x) and IsFiniteNumber(y) and IsFiniteNumber(z)
 end
 
 local gNextPingId = 1
 
--- Per-player ping token bucket: at most 5 pings, one token regenerated every
+-- Per-player ping token bucket: at most 3 pings, one token regenerated every
 -- 2 seconds. Keyed by the player entity; weak keys let disconnected players be
 -- collected without an explicit cleanup hook.
-local kPingBucketMax = 5
-local kPingBucketRegenInterval = 2
-local gPingBuckets = setmetatable({}, { __mode = "k" })
+local kPingBucketMax = 3
+local kPingBucketRegenInterval = 6
+local gPingBuckets = setmetatable({}, {
+    __mode = "k"
+})
 
 local function GetPingBucket(player, now)
 
@@ -46,7 +48,7 @@ local function GetPingBucket(player, now)
     if not bucket then
         bucket = {
             tokens = kPingBucketMax,
-            lastUpdate = now,
+            lastUpdate = now
         }
         gPingBuckets[player] = bucket
         return bucket
@@ -129,9 +131,8 @@ local function AcceptPing(player, pingType, kind, point, normal)
 end
 
 local function RejectPing(reason, player)
-    Print(kTag .. " PING_REQUEST_REJECT reason=" .. tostring(reason)
-        .. " player=" .. tostring(player and player:GetName() or "nil")
-        .. " id=" .. tostring(player and player:GetId() or "nil"))
+    Print(kTag .. " PING_REQUEST_REJECT reason=" .. tostring(reason) .. " player=" ..
+              tostring(player and player:GetName() or "nil") .. " id=" .. tostring(player and player:GetId() or "nil"))
     return false
 end
 
@@ -146,15 +147,13 @@ local function OnNS2PingsPing(client, message)
         return RejectPing("no_message", player)
     end
 
-    local pingType, kind, point, normal = ParseNS2PingsPingMessage(message)
+    local pingType, kind, point, normal, targetEntityId = ParseNS2PingsPingMessage(message)
 
-    if not IsFiniteNumber(pingType) or pingType % 1 ~= 0
-        or pingType < kPingTypeMin or pingType > kPingTypeMax then
+    if not IsFiniteNumber(pingType) or pingType % 1 ~= 0 or pingType < kPingTypeMin or pingType > kPingTypeMax then
         return RejectPing("type=" .. tostring(pingType), player)
     end
 
-    if not IsFiniteNumber(kind)
-        or (kind ~= kKindWorld and kind ~= kKindEntity and kind ~= kKindAir) then
+    if not IsFiniteNumber(kind) or (kind ~= kKindWorld and kind ~= kKindEntity and kind ~= kKindAir) then
         return RejectPing("kind=" .. tostring(kind), player)
     end
 
@@ -168,9 +167,8 @@ local function OnNS2PingsPing(client, message)
     local teamNumber = player:GetTeamNumber()
     local teamType = team and team:GetTeamType() or nil
 
-    if not team
-        or (teamNumber ~= kMarineTeamType and teamNumber ~= kAlienTeamType)
-        or (teamType ~= kMarineTeamType and teamType ~= kAlienTeamType) then
+    if not team or (teamNumber ~= kMarineTeamType and teamNumber ~= kAlienTeamType) or
+        (teamType ~= kMarineTeamType and teamType ~= kAlienTeamType) then
         return RejectPing("no_team team=" .. tostring(teamNumber) .. " teamType=" .. tostring(teamType), player)
     end
 
@@ -179,19 +177,67 @@ local function OnNS2PingsPing(client, message)
         return RejectPing(acceptReason or "not_accepted", player)
     end
 
-    Print(kTag .. " PING_REQUEST player=" .. tostring(player:GetName())
-        .. " id=" .. tostring(player:GetId())
-        .. " team=" .. tostring(teamNumber)
-        .. " type=" .. tostring(pingType)
-        .. " kind=" .. tostring(kind)
-        .. " point=" .. FormatVector(point)
-        .. " normal=" .. FormatVector(normal))
+    -- Resolve the target and the dynamic action on the server. The client's
+    -- point is static (captured when the wheel opened); no trace is repeated
+    -- from the player's current position, so moving while holding the wheel is
+    -- allowed. The target id is used only for classification/name/health and is
+    -- never broadcast. Also this way pinging an entity only reveals it's location
+    -- when ping was first traced but doesnt give it's current location (useful
+    -- for pinging enemies as targets)
+    local target = nil
+    if targetEntityId and targetEntityId ~= 0 then
+        target = Shared.GetEntity(targetEntityId)
+    end
+
+    local action, targetInfo = NS2PingsResolvePingAction(pingType, target, player)
+    if action == nil or action == NS2PingsAction.default then
+        action = NS2PingsAction.default
+    end
+
+    local targetName = ""
+    local targetTechId = 0
+    local healthPercent = 0
+    local showHealth = false
+    local buildPercent = 0
+    local showBuild = false
+
+    -- Resource-point build pings are location-only. A structure that is still
+    -- under construction uses the new generic Build action and does carry the
+    -- target/tech id plus construction progress.
+    local locationOnly = action == NS2PingsAction.build_resource_tower or
+        action == NS2PingsAction.build_harvester
+
+    if action ~= NS2PingsAction.default and targetInfo and not locationOnly then
+        local targetEntity = targetInfo.targetEntity
+        if targetEntity then
+            if targetEntity:isa("Player") then
+                targetName = targetEntity:GetName() or ""
+            else
+                targetTechId = targetInfo.displayTechId or 0
+            end
+            if action == NS2PingsAction.build then
+                buildPercent = targetInfo.buildPercent or 0
+                showBuild = true
+            elseif targetInfo.showHealth then
+                healthPercent = targetInfo.healthPercent or 0
+                showHealth = true
+            end
+        end
+    end
+
+    Print(kTag .. " PING_REQUEST player=" .. tostring(player:GetName()) .. " id=" .. tostring(player:GetId()) ..
+              " team=" .. tostring(teamNumber) .. " type=" .. tostring(pingType) .. " kind=" .. tostring(kind) ..
+              " point=" .. FormatVector(point) .. " normal=" .. FormatVector(normal) .. " target=" ..
+              tostring(targetEntityId) .. " action=" .. tostring(action) .. " targetName=" .. tostring(targetName) ..
+              " targetTechId=" .. tostring(targetTechId) .. " health=" .. tostring(healthPercent) .. " showHealth=" ..
+              tostring(showHealth) .. " build=" .. tostring(buildPercent) .. " showBuild=" .. tostring(showBuild))
 
     -- Step (d1): emit the ping to the pinger's team and to the spectators.
     local pingId = gNextPingId
     gNextPingId = gNextPingId + 1
 
-    local showMessage = BuildNS2PingsPingShowMessage(pingId, pingType, kind, point, normal, teamNumber, player:GetId())
+    local showMessage = BuildNS2PingsPingShowMessage(pingId, pingType, kind, point, normal, teamNumber, player:GetId(),
+        action, targetName, targetTechId, healthPercent, showHealth, buildPercent, showBuild)
     local recipients = GetPingRecipients(teamNumber)
     local recipientCount = 0
     local recipientTeams = {}
@@ -205,14 +251,10 @@ local function OnNS2PingsPing(client, message)
         end
     end
 
-    Print(kTag .. " PING_EMIT id=" .. tostring(pingId)
-        .. " from=" .. tostring(player:GetName())
-        .. " team=" .. tostring(teamNumber)
-        .. " type=" .. tostring(pingType)
-        .. " kind=" .. tostring(kind)
-        .. " point=" .. FormatVector(point)
-        .. " recipients=" .. tostring(recipientCount)
-        .. " teams=" .. FormatTeamList(recipientTeams))
+    Print(kTag .. " PING_EMIT id=" .. tostring(pingId) .. " from=" .. tostring(player:GetName()) .. " team=" ..
+              tostring(teamNumber) .. " type=" .. tostring(pingType) .. " kind=" .. tostring(kind) .. " point=" ..
+              FormatVector(point) .. " recipients=" .. tostring(recipientCount) .. " teams=" ..
+              FormatTeamList(recipientTeams))
 
     return true
 

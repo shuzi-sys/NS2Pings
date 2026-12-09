@@ -1,8 +1,140 @@
-name        = "NS2 Pings"
+name        = "Advanced Ping System"
 source_dir  = "source"
 output_dir  = "output"
-description = "Advanced Ping System"
-image       = "C:/Users/alain/Desktop/ns2pings.jpg"
+description = "[h1]Advanced Ping System[/h1]
+[b]NATURAL SELECTION 2 · ENHANCED COMMUNICATION[/b]
+
+An enhanced tactical communication system featuring contextual pings, directional audio and seamless HUD integration.
+
+[img]https://raw.githubusercontent.com/shuzi-sys/NS2Pings/main/images/hero.jpg[/img]
+
+
+[hr]
+
+[h1]Overview[/h1]
+
+Advanced Ping System introduces a new way for players to communicate tactical information in Natural Selection 2, without relying exclusively on voice chat.
+
+With multiple ping types, contextual visual indicators and directional audio cues, players can quickly communicate enemy positions, points of interest and tactical information to their teammates.
+
+Pings can be triggered from multiple perspectives:
+[list]
+[*] First-person gameplay.
+[*] Tactical map.
+[*] Commander interface.
+[*] Commander's minimap.
+[/list]
+
+[h1]Features[/h1]
+
+[h2]Customizable Ping Wheel[/h2]
+
+A radial ping wheel featuring 8 directional sectors and an additional center slot for blank markers.
+
+Each ping has its own description, color and icon, making it easy to distinguish between different types of communication.
+
+The ping wheel features 8 directional pings and an additional center slot for blank markers.
+
+[img]https://raw.githubusercontent.com/shuzi-sys/NS2Pings/main/images/wheel.gif[/img]
+
+[h2]Multiple Ping Interfaces[/h2]
+
+The system provides dedicated ping interfaces for different gameplay perspectives:
+
+[list]
+[*] First-person ping wheel.
+[*] Tactical map ping wheel for long-distance placement.
+[*] Commander ping wheel.
+[*] Commander minimap ping placement.
+[/list]
+
+[img]https://raw.githubusercontent.com/shuzi-sys/NS2Pings/main/images/mapfeature.gif[/img]
+[img]https://raw.githubusercontent.com/shuzi-sys/NS2Pings/main/images/pingascommanderfeature.gif[/img]
+[img]https://raw.githubusercontent.com/shuzi-sys/NS2Pings/main/images/pingthrougcommminmapfeature.gif[/img]
+
+
+[h2]Detailed 3D Ping Indicators[/h2]
+
+Pings are replicated in the 3D world and provide contextual information to nearby teammates:
+
+[list]
+[*] Player name — identifies who placed the ping.
+[*] Ping type — identifies the selected communication type.
+[*] Distance — displays the distance to the ping location.
+[*] Location name — displays the corresponding map location.
+[*] Occlusion indicator — changes its shape depending on whether the ping location is obstructed or visible.
+[/list]
+
+[img]https://raw.githubusercontent.com/shuzi-sys/NS2Pings/main/images/obstructionindicatorfeature.gif[/img]
+
+[h2]Map & Minimap Integration[/h2]
+
+Pings are also replicated on the tactical map and minimap, allowing players to keep track of team communications without losing situational awareness.
+
+[h2]Directional Audio[/h2]
+
+Pings feature directional audio cues, helping players identify the direction of incoming communications.
+
+[h2]Team-Based Colors[/h2]
+
+Ping wheel color automatically adapts to the team to your team, alongside the default marker to better distinguish pings.
+
+[img]https://raw.githubusercontent.com/shuzi-sys/NS2Pings/main/images/differentcolors.png[/img]
+
+[h2]HUD Integration[/h2]
+
+Fully integrated with Natural Selection 2's HUD elements, keeping ping indicators visible and properly positioned on screen.
+
+[img]https://raw.githubusercontent.com/shuzi-sys/NS2Pings/main/images/followfeature.gif[/img]
+
+[h2]Dynamic Ping Interaction[/h2]
+
+Using default markers produce different behaviour depending on the surface of the hitpoint.
+- Ally structure (Defend)
+- Damaged Ally structure (Weld / Heal)
+- Enemy structure (Attack) (Regardless of it's health)
+- Resource Points (Drop RT here)
+- Weapons (Pickup / Defend)
+
+[h2]Debug Mode[/h2]
+
+Includes a debug mode for testing and development purposes.
+
+[hr]
+
+[h1]Installation[/h1]
+
+Simply subscribe to the addon through Steam Workshop:
+
+[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3849514189]Advanced Ping System — Steam Workshop[/url]
+
+[b]IMPORTANT: This addon must also be installed on the game server.[/b]
+
+[h1]Roadmap & Planned Features[/h1]
+
+The following features are planned for future updates:
+
+[list]
+[*] [b]Structure pinging through map:[/b] the plugin currently doesnt allow this.
+[*] [b]Dynamic behaviour for Caution ping:[/b] pinging on a structure / enemy should produce a retire order.
+[*] [b]Blocked camera usage:[/b] shows your cursor instead of using your crosshair as one.
+[*] [b]Server configuration:[/b] exposure of ping cooldown policy for tweaking through cvars (only allowed to administrators).
+[*] [b]Artistic direction:[/b] follow vanilla NS2 style for pingwheel menu (Veins for aliens, bluish static for marines) 
+[*] [b]Custom sounds for each ping:[/b] Im still open to colaborate for this. The plugin currently uses the same sound indicator for every ping, goal is to use different sounds for each ping (all of them following a similar style)
+[/list]
+
+[hr]
+
+[h1]Credits & Development[/h1]
+
+Developed for Natural Selection 2.
+
+Source code and development updates:
+
+[url=https://github.com/shuzi-sys/NS2Pings]GitHub — NS2Pings[/url]
+
+Bug reports, suggestions and contributions are welcome!m"
+image       = "C:\Users\alain\Documents\NS2pings\NewMod\images"
 tag_modtype = "Gameplay Tweak"
 tag_support = "Must be run on Server"
 publish_id = 3849514189
