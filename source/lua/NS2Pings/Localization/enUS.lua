@@ -1,6 +1,6 @@
 -- NS2Pings localization: English (enUS), the base language.
 
-NS2PingsLocale.Register("NS2Pings", "enUS", {
+PingLocale.Register("NS2Pings", "enUS", {
 
     -- Ping names.
     caution = "Caution",

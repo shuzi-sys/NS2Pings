@@ -4,7 +4,7 @@
 -- and the scoreboard menu, but resolves every string through the shared
 -- localization module.
 
-Script.Load("lua/NS2Pings/Localization/Localization.lua")
+Script.Load("lua/NS2Pings/Localization/PingLocale.lua")
 
 PingChatStrings = PingChatStrings or {}
 
@@ -27,15 +27,15 @@ local kKeyMap =
 
 function PingChatStrings.Get(key)
     local mapped = kKeyMap[key] or key
-    return NS2PingsLocale.Get(mapped)
+    return PingLocale.Get(mapped)
 end
 
 function PingChatStrings.Format(key, ...)
     local mapped = kKeyMap[key] or key
     if select("#", ...) == 0 then
-        return NS2PingsLocale.Get(mapped)
+        return PingLocale.Get(mapped)
     end
     -- The only current caller passes the location name. Keep the width
     -- parameter name explicit so translations can reorder it.
-    return NS2PingsLocale.Get(mapped, { location = ... })
+    return PingLocale.Get(mapped, { location = ... })
 end

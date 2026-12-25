@@ -92,8 +92,8 @@ def load_lua_dll() -> ctypes.CDLL:
 
 
 HARNESS = b"""
-NS2PingsLocale = {}
-function NS2PingsLocale.Register(namespace, code, dictionary)
+PingLocale = {}
+function PingLocale.Register(namespace, code, dictionary)
     if type(code) == "table" then
         dictionary = code
     end

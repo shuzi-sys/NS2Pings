@@ -1,23 +1,23 @@
 -- NS2Pings localization core.
 --
--- Language files register their dictionary with NS2PingsLocale.Register and are
+-- Language files register their dictionary with PingLocale.Register and are
 -- loaded with Script.Load. Only English and the active client locale are loaded.
 --
 -- The module never returns nil and never raises from Get/GetFor. Missing keys
 -- fall back to English and then to the key itself; each missing key is logged
 -- once per session.
 
-NS2PingsLocale = NS2PingsLocale or {}
+PingLocale = PingLocale or {}
 
 local kTag = "[NS2PINGS]"
 local kDefaultNamespace = "NS2Pings"
 local kFallbackCode = "enUS"
 
-NS2PingsLocale.dictionaries = NS2PingsLocale.dictionaries or {}
-NS2PingsLocale.missingLogged = NS2PingsLocale.missingLogged or {}
-NS2PingsLocale.activeCode = NS2PingsLocale.activeCode or nil
-NS2PingsLocale.defaultNamespace = NS2PingsLocale.defaultNamespace or kDefaultNamespace
-NS2PingsLocale.fallbackCode = NS2PingsLocale.fallbackCode or kFallbackCode
+PingLocale.dictionaries = PingLocale.dictionaries or {}
+PingLocale.missingLogged = PingLocale.missingLogged or {}
+PingLocale.activeCode = PingLocale.activeCode or nil
+PingLocale.defaultNamespace = PingLocale.defaultNamespace or kDefaultNamespace
+PingLocale.fallbackCode = PingLocale.fallbackCode or kFallbackCode
 
 -- FourCC and two-letter aliases. The game uses FourCC codes; Nicknames already
 -- uses the first two letters, so both are accepted.
@@ -56,14 +56,14 @@ local function Log(message)
 end
 
 local function LogOnce(identifier, message)
-    if NS2PingsLocale.missingLogged[identifier] then
+    if PingLocale.missingLogged[identifier] then
         return
     end
-    NS2PingsLocale.missingLogged[identifier] = true
+    PingLocale.missingLogged[identifier] = true
     Log(message)
 end
 
-function NS2PingsLocale.NormalizeLocale(code)
+function PingLocale.NormalizeLocale(code)
 
     if type(code) ~= "string" or code == "" then
         return kFallbackCode
@@ -83,10 +83,10 @@ function NS2PingsLocale.NormalizeLocale(code)
 
 end
 
-function NS2PingsLocale.GetLanguage()
+function PingLocale.GetLanguage()
 
-    if NS2PingsLocale.activeCode then
-        return NS2PingsLocale.activeCode
+    if PingLocale.activeCode then
+        return PingLocale.activeCode
     end
 
     local code = nil
@@ -104,48 +104,48 @@ function NS2PingsLocale.GetLanguage()
         end
     end
 
-    NS2PingsLocale.activeCode = NS2PingsLocale.NormalizeLocale(code)
-    return NS2PingsLocale.activeCode
+    PingLocale.activeCode = PingLocale.NormalizeLocale(code)
+    return PingLocale.activeCode
 
 end
 
-function NS2PingsLocale.ResetLanguage()
-    NS2PingsLocale.activeCode = nil
-    NS2PingsLocale.missingLogged = {}
+function PingLocale.ResetLanguage()
+    PingLocale.activeCode = nil
+    PingLocale.missingLogged = {}
 end
 
-function NS2PingsLocale.Register(namespace, code, dictionary)
+function PingLocale.Register(namespace, code, dictionary)
 
     -- Accept Register(code, dictionary) for the default namespace.
     if type(code) == "table" and dictionary == nil then
         dictionary = code
         code = namespace
-        namespace = NS2PingsLocale.defaultNamespace
+        namespace = PingLocale.defaultNamespace
     end
 
     if type(namespace) ~= "string" or namespace == "" then
-        namespace = NS2PingsLocale.defaultNamespace
+        namespace = PingLocale.defaultNamespace
     end
 
     if type(code) ~= "string" or code == "" or type(dictionary) ~= "table" then
         return false
     end
 
-    NS2PingsLocale.dictionaries[namespace] = NS2PingsLocale.dictionaries[namespace] or {}
-    NS2PingsLocale.dictionaries[namespace][code] = dictionary
+    PingLocale.dictionaries[namespace] = PingLocale.dictionaries[namespace] or {}
+    PingLocale.dictionaries[namespace][code] = dictionary
     return true
 
 end
 
 local function GetDictionary(namespace, code)
-    local dictionaries = NS2PingsLocale.dictionaries[namespace]
+    local dictionaries = PingLocale.dictionaries[namespace]
     return dictionaries and dictionaries[code] or nil
 end
 
-function NS2PingsLocale.Load(namespace, basePath, code)
+function PingLocale.Load(namespace, basePath, code)
 
     if type(namespace) ~= "string" or namespace == "" then
-        namespace = NS2PingsLocale.defaultNamespace
+        namespace = PingLocale.defaultNamespace
     end
 
     if type(basePath) ~= "string" or basePath == "" then
@@ -160,7 +160,7 @@ function NS2PingsLocale.Load(namespace, basePath, code)
 
     local function LoadOne(language)
 
-        language = NS2PingsLocale.NormalizeLocale(language)
+        language = PingLocale.NormalizeLocale(language)
         if GetDictionary(namespace, language) then
             return true
         end
@@ -177,10 +177,10 @@ function NS2PingsLocale.Load(namespace, basePath, code)
 
     end
 
-    LoadOne(NS2PingsLocale.fallbackCode)
+    LoadOne(PingLocale.fallbackCode)
 
-    local active = NS2PingsLocale.NormalizeLocale(code or NS2PingsLocale.GetLanguage())
-    if active ~= NS2PingsLocale.fallbackCode then
+    local active = PingLocale.NormalizeLocale(code or PingLocale.GetLanguage())
+    if active ~= PingLocale.fallbackCode then
         LoadOne(active)
     end
 
@@ -254,9 +254,9 @@ end
 
 local function ResolveTemplate(namespace, key)
 
-    local code = NS2PingsLocale.GetLanguage()
+    local code = PingLocale.GetLanguage()
     local active = GetDictionary(namespace, code)
-    local fallback = GetDictionary(namespace, NS2PingsLocale.fallbackCode)
+    local fallback = GetDictionary(namespace, PingLocale.fallbackCode)
 
     local activeValue = active and active[key]
     local fallbackValue = fallback and fallback[key]
@@ -272,7 +272,7 @@ local function ResolveTemplate(namespace, key)
     end
 
     if type(fallbackValue) == "string" and fallbackValue ~= "" then
-        if code ~= NS2PingsLocale.fallbackCode then
+        if code ~= PingLocale.fallbackCode then
             LogOnce("missing:" .. namespace .. ":" .. code .. ":" .. key,
                 "missing key=" .. key .. " locale=" .. code .. "; using English")
         end
@@ -285,10 +285,10 @@ local function ResolveTemplate(namespace, key)
 
 end
 
-function NS2PingsLocale.GetFor(namespace, key, params)
+function PingLocale.GetFor(namespace, key, params)
 
     if type(namespace) ~= "string" or namespace == "" then
-        namespace = NS2PingsLocale.defaultNamespace
+        namespace = PingLocale.defaultNamespace
     end
 
     if type(key) ~= "string" or key == "" then
@@ -308,7 +308,7 @@ function NS2PingsLocale.GetFor(namespace, key, params)
 
         -- The active template could not be formatted (for example a stray %).
         -- Fall back to English before returning the raw template.
-        local fallback = GetDictionary(namespace, NS2PingsLocale.fallbackCode)
+        local fallback = GetDictionary(namespace, PingLocale.fallbackCode)
         local english = fallback and fallback[key]
         if type(english) == "string" and english ~= "" and english ~= template then
             formatted = FormatTemplate(english, params)
@@ -326,26 +326,26 @@ function NS2PingsLocale.GetFor(namespace, key, params)
 
 end
 
-function NS2PingsLocale.Get(key, params)
-    return NS2PingsLocale.GetFor(NS2PingsLocale.defaultNamespace, key, params)
+function PingLocale.Get(key, params)
+    return PingLocale.GetFor(PingLocale.defaultNamespace, key, params)
 end
 
-function NS2PingsLocale.SetLanguage(code)
+function PingLocale.SetLanguage(code)
 
-    NS2PingsLocale.activeCode = NS2PingsLocale.NormalizeLocale(code)
-    NS2PingsLocale.missingLogged = {}
-    NS2PingsLocale.Load(NS2PingsLocale.defaultNamespace,
-        NS2PingsLocale.basePath or "lua/NS2Pings/Localization/",
-        NS2PingsLocale.activeCode)
-    return NS2PingsLocale.activeCode
+    PingLocale.activeCode = PingLocale.NormalizeLocale(code)
+    PingLocale.missingLogged = {}
+    PingLocale.Load(PingLocale.defaultNamespace,
+        PingLocale.basePath or "lua/NS2Pings/Localization/",
+        PingLocale.activeCode)
+    return PingLocale.activeCode
 
 end
 
-function NS2PingsLocale.GetMissingKeys(namespace)
+function PingLocale.GetMissingKeys(namespace)
 
-    namespace = namespace or NS2PingsLocale.defaultNamespace
-    local active = GetDictionary(namespace, NS2PingsLocale.GetLanguage())
-    local fallback = GetDictionary(namespace, NS2PingsLocale.fallbackCode)
+    namespace = namespace or PingLocale.defaultNamespace
+    local active = GetDictionary(namespace, PingLocale.GetLanguage())
+    local fallback = GetDictionary(namespace, PingLocale.fallbackCode)
     local missing = {}
 
     if fallback then
@@ -361,6 +361,6 @@ function NS2PingsLocale.GetMissingKeys(namespace)
 
 end
 
-NS2PingsLocale.basePath = NS2PingsLocale.basePath or "lua/NS2Pings/Localization/"
-NS2PingsLocale.Load(NS2PingsLocale.defaultNamespace, NS2PingsLocale.basePath,
-    NS2PingsLocale.GetLanguage())
+PingLocale.basePath = PingLocale.basePath or "lua/NS2Pings/Localization/"
+PingLocale.Load(PingLocale.defaultNamespace, PingLocale.basePath,
+    PingLocale.GetLanguage())

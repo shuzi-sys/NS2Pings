@@ -234,11 +234,11 @@ function PingConfig.GetPrettyKeyName(action)
     if not name then
         return nil
     end
-    if not NS2PingsLocale then
+    if not PingLocale then
         return name
     end
     local key = "key_" .. name
-    local text = NS2PingsLocale.Get(key)
+    local text = PingLocale.Get(key)
     if text == key then
         return name
     end
@@ -248,9 +248,9 @@ end
 function PingConfig.GetMapFooterText()
     local pretty = PingConfig.GetPrettyKeyName("MapCursor")
     if not pretty then
-        return NS2PingsLocale.Get("map_footer_unbound")
+        return PingLocale.Get("map_footer_unbound")
     end
-    return NS2PingsLocale.Get("map_footer_bound", { key = pretty })
+    return PingLocale.Get("map_footer_bound", { key = pretty })
 end
 
 function PingConfig.GetQuickPingKeyName(pingType)

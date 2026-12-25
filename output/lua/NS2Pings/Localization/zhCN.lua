@@ -5,7 +5,7 @@
 -- REVIEW: Push, Caution, Let's fight, Enemy missing and Weapons here have no exact
 -- vanilla equivalent; confirm them with a native reviewer.
 
-NS2PingsLocale.Register("NS2Pings", "zhCN", {
+PingLocale.Register("NS2Pings", "zhCN", {
 
     -- Ping names.
     caution = "小心",

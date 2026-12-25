@@ -1,20 +1,21 @@
--- NS2Pings Step (d1): display server-emitted pings.
--- Provisional 2D sprite: a flat square with the type name and distance.
+-- NS2Pings world ping display: draws server-emitted pings in screen space
+-- (icon, shape/LOS indicator, name, type, distance, location) and fans out
+-- chat, minimap and sound side effects.
 
+Script.Load("lua/NS2Pings/PingUtil.lua")
 Script.Load("lua/NS2Pings/PingLabels.lua")
 Script.Load("lua/NS2Pings/PingConfig.lua")
 Script.Load("lua/NS2Pings/PingSounds.lua")
 Script.Load("lua/NS2Pings/PingMinimapMarkers.lua")
 Script.Load("lua/NS2Pings/PingChatStrings.lua")
-Script.Load("lua/NS2Pings/NS2PingsChat.lua")
-Script.Load("lua/NS2Pings/NS2PingsMute.lua")
+Script.Load("lua/NS2Pings/PingChat.lua")
+Script.Load("lua/NS2Pings/PingMute.lua")
 
 class 'GUIPingDisplay' (GUIScript)
 
 local kTag = "[NS2PINGS]"
-local DEBUG = NS2PINGS_DEBUG ~= false
 
--- Provisional tuning.
+-- Layout and lifetime tuning.
 local kMaxActivePings = 8
 local kPingShapeSize = GUIScale(16)
 local kPingIconSizeScale = 1.8
@@ -39,33 +40,6 @@ local kPingTriangleTexture = "ui/ping_triangle.dds"
 local kPingKindWorld = 0
 local kPingKindEntity = 1
 
-local function DebugPrint(message)
-    if DEBUG then
-        Print(message)
-    end
-end
-
-local function FormatVector(v)
-    return string.format("%.1f,%.1f,%.1f", v.x, v.y, v.z)
-end
-
-local function FormatTime()
-    return string.format("%.3f", Shared.GetTime())
-end
-
-local function GetTeamColor(teamNumber)
-    if teamNumber == kMarineTeamType then
-        return kMarineTeamColorFloat
-    elseif teamNumber == kAlienTeamType then
-        return kAlienTeamColorFloat
-    end
-    return Color(1, 1, 1, 1)
-end
-
-local function GetPingIconColor(ping)
-    return PingLabels.GetPingIconColor(ping)
-end
-
 local function CreateText(parent, color)
     local text = GetGUIManager():CreateTextItem()
     text:SetAnchor(GUIItem.Middle, GUIItem.Center)
@@ -85,28 +59,6 @@ local function CreateText(parent, color)
 end
 
 local kPingNameEllipsis = "…"
-
-local function GetScaledTextHeight(textItem, text)
-    if not textItem or not text or text == "" then
-        return 0
-    end
-    local height = textItem:GetTextHeight(text)
-    if not height then
-        return 0
-    end
-    return height * textItem:GetScale().y
-end
-
-local function GetScaledTextWidth(textItem, text)
-    if not textItem or not text or text == "" then
-        return 0
-    end
-    local width = textItem:GetTextWidth(text)
-    if not width then
-        return 0
-    end
-    return width * textItem:GetScale().x
-end
 
 -- Splits by UTF-8 code point, not byte, so multi-byte names are not cut in half.
 local function TruncateUtf8(text, maxChars)
@@ -237,31 +189,6 @@ local function ApplyPingAlpha(ping, alpha)
     ApplyItemAlpha(ping.locationText, alpha)
 end
 
-NS2PingsIconStatus = NS2PingsIconStatus or {}
-
-local function CheckPingIcon(textureName)
-    if not textureName then
-        return false
-    end
-    if NS2PingsIconStatus[textureName] ~= nil then
-        return NS2PingsIconStatus[textureName]
-    end
-    local manager = GetGUIManager()
-    if not manager then
-        NS2PingsIconStatus[textureName] = false
-        return false
-    end
-    local item = manager:CreateGraphicItem()
-    item:SetTexture(textureName)
-    local ok = item:GetTextureWidth() > 0 and item:GetTextureHeight() > 0
-    GUI.DestroyItem(item)
-    NS2PingsIconStatus[textureName] = ok
-    if not ok then
-        Print(kTag .. " PING_ICON missing name=" .. tostring(textureName))
-    end
-    return ok
-end
-
 local function ApplyPingShapeVisibility(ping)
 
     if not ping.showShape then
@@ -298,7 +225,7 @@ local function CreatePingItems(ping)
     root:SetScale(Vector(ping.scale, ping.scale, 1))
 
     local textures = CheckPingTextures()
-    local color = GetTeamColor(ping.team)
+    local color = PingLabels.GetTeamColor(ping.team)
 
     local showShape = PingConfig.GetWorldShowShape()
     local showIcon = PingConfig.GetWorldShowIcon()
@@ -322,13 +249,13 @@ local function CreatePingItems(ping)
             triangleItem:SetPosition(Vector(-kPingShapeSize / 2, -kPingShapeSize, 0))
         end
 
-        -- Old flat square, used only when a texture is missing.
+        -- Flat square fallback used when a shape texture is missing.
         fallbackItem = CreatePingIcon(root, nil, color)
         fallbackItem:SetPosition(Vector(-kPingShapeSize / 2, -kPingShapeSize / 2, 0))
     end
 
     -- Layout is measured from the real scaled text height. With the shape
-    -- enabled, keep the historical layout; without it, stack the remaining
+    -- enabled, keep the existing layout; without it, stack the remaining
     -- elements around the ping point.
     local shapeTop = showShape and -kPingShapeSize or 0
     local shapeBottom = showShape and kPingShapeSize / 2 or 0
@@ -336,7 +263,7 @@ local function CreatePingItems(ping)
     local blockBottom = shapeBottom
 
     local baseTypeKey = PingLabels.GetTypeKey(ping.pingType)
-    local defaultAction = NS2PingsAction and NS2PingsAction.default or 0
+    local defaultAction = PingActionDefs.Action and PingActionDefs.Action.default or 0
     local actionVisual = ping.action and ping.action ~= defaultAction
         and PingLabels.GetActionVisual(ping.action, ping.team, ping.targetTechId) or nil
     local iconSpec = PingLabels.GetPingIconSpec(ping)
@@ -344,7 +271,7 @@ local function CreatePingItems(ping)
     local iconItem = nil
     local iconSize = kPingShapeSize * kPingIconSizeScale
     local iconTop = nil
-    if showIcon and iconPath and CheckPingIcon(iconPath) then
+    if showIcon and iconPath and PingUtil.CheckIcon(iconPath) then
         iconItem = CreatePingIcon(root, iconPath, PingLabels.GetPingIconColor(ping), iconSize, iconSpec)
         local iconWidth = iconItem.iconWidth or iconSize
         local iconHeight = iconItem.iconHeight or iconSize
@@ -359,8 +286,8 @@ local function CreatePingItems(ping)
     if showName and ping.sourceName and ping.sourceName ~= "" then
         nameText = CreateText(root, kNeutralFontColor)
         nameText:SetText(ping.sourceName)
-        local nameHeight = GetScaledTextHeight(nameText, ping.sourceName)
-        nameWidth = GetScaledTextWidth(nameText, ping.sourceName)
+        local nameHeight = PingUtil.GetScaledTextHeight(nameText, ping.sourceName)
+        nameWidth = PingUtil.GetScaledTextWidth(nameText, ping.sourceName)
         local nameAnchorTop = iconTop or shapeTop
         local nameCenterY = nameAnchorTop - kPingShapeNameGap - nameHeight / 2
         nameText:SetPosition(Vector(0, nameCenterY, 0))
@@ -376,8 +303,8 @@ local function CreatePingItems(ping)
         local typeString = actionVisual and PingLabels.Get(actionVisual.labelKey)
             or PingLabels.Get(baseTypeKey)
         typeText:SetText(typeString)
-        local typeHeight = GetScaledTextHeight(typeText, typeString)
-        typeWidth = GetScaledTextWidth(typeText, typeString)
+        local typeHeight = PingUtil.GetScaledTextHeight(typeText, typeString)
+        typeWidth = PingUtil.GetScaledTextWidth(typeText, typeString)
         local typeCenterY = cursorY + typeHeight / 2
         typeText:SetPosition(Vector(0, typeCenterY, 0))
         blockBottom = math.max(blockBottom, typeCenterY + typeHeight / 2)
@@ -388,10 +315,10 @@ local function CreatePingItems(ping)
     local distanceMaxWidth = 0
     if showDistance then
         distanceText = CreateText(root, kNeutralFontColor)
-        local distanceString = NS2PingsLocale.Get("distance_units", { distance = 0 })
+        local distanceString = PingLocale.Get("distance_units", { distance = 0 })
         distanceText:SetText(distanceString)
-        local distanceHeight = GetScaledTextHeight(distanceText, distanceString)
-        distanceMaxWidth = GetScaledTextWidth(distanceText, NS2PingsLocale.Get("distance_units", { distance = 9999 }))
+        local distanceHeight = PingUtil.GetScaledTextHeight(distanceText, distanceString)
+        distanceMaxWidth = PingUtil.GetScaledTextWidth(distanceText, PingLocale.Get("distance_units", { distance = 9999 }))
         local distanceCenterY = cursorY + distanceHeight / 2
         distanceText:SetPosition(Vector(0, distanceCenterY, 0))
         blockBottom = math.max(blockBottom, distanceCenterY + distanceHeight / 2)
@@ -403,8 +330,8 @@ local function CreatePingItems(ping)
     if showLocation and ping.locationName and ping.locationName ~= "" then
         locationText = CreateText(root, kNeutralFontColor)
         locationText:SetText(ping.locationName)
-        local locationHeight = GetScaledTextHeight(locationText, ping.locationName)
-        locationWidth = GetScaledTextWidth(locationText, ping.locationName)
+        local locationHeight = PingUtil.GetScaledTextHeight(locationText, ping.locationName)
+        locationWidth = PingUtil.GetScaledTextWidth(locationText, ping.locationName)
         local locationCenterY = cursorY + locationHeight / 2
         locationText:SetPosition(Vector(0, locationCenterY, 0))
         blockBottom = math.max(blockBottom, locationCenterY + locationHeight / 2)
@@ -451,7 +378,7 @@ end
 local gPingDisplay = nil
 
 local function OnPingShowMessage(message)
-    if NS2PingsMute and NS2PingsMute.IsMessageMuted(message) then
+    if PingMute and PingMute.IsMessageMuted(message) then
         return
     end
     if gPingDisplay then
@@ -459,8 +386,8 @@ local function OnPingShowMessage(message)
     end
 end
 
-if not NS2PingsPingShowHooked then
-    NS2PingsPingShowHooked = true
+if not PING_DISPLAY_SHOW_HOOKED then
+    PING_DISPLAY_SHOW_HOOKED = true
     Client.HookNetworkMessage("NS2PingsPingShow", OnPingShowMessage)
 end
 
@@ -471,7 +398,7 @@ function GUIPingDisplay:Initialize()
     PingMinimapMarkers.Initialize()
     CheckPingTextures()
     for _, iconPath in pairs(PingLabels.icons or {}) do
-        CheckPingIcon(iconPath)
+        PingUtil.CheckIcon(iconPath)
     end
     Print(kTag .. " GUIPingDisplay initialized")
 end
@@ -482,7 +409,7 @@ function GUIPingDisplay:Uninitialize()
     end
     self:DestroyAllPings("uninitialize")
     PingMinimapMarkers.Shutdown()
-    DebugPrint(kTag .. " GUIPingDisplay uninitialized")
+    PingUtil.DebugPrint(kTag .. " GUIPingDisplay uninitialized")
 end
 
 function GUIPingDisplay:DestroyPing(ping, reason)
@@ -544,7 +471,7 @@ function GUIPingDisplay:OnPingShow(message)
     local normal = message.normal
     local team = message.team
     local sourcePlayerId = message.sourcePlayerId
-    local action = message.action or (NS2PingsAction and NS2PingsAction.default or 0)
+    local action = message.action or (PingActionDefs.Action and PingActionDefs.Action.default or 0)
     local targetName = message.targetName or ""
     local targetTechId = message.targetTechId or 0
     local healthPercent = message.healthPercent or 0
@@ -559,8 +486,8 @@ function GUIPingDisplay:OnPingShow(message)
     end
 
     if type(action) ~= "number" or action < 0
-        or action > (NS2PingsAction and NS2PingsAction.build or 8) then
-        action = NS2PingsAction and NS2PingsAction.default or 0
+        or action > (PingActionDefs.Action and PingActionDefs.Action.build or 8) then
+        action = PingActionDefs.Action and PingActionDefs.Action.default or 0
     end
 
     if self:HasPing(pingId) then
@@ -591,7 +518,7 @@ function GUIPingDisplay:OnPingShow(message)
         targetDisplayName = GetDisplayNameForTechId(targetTechId)
     end
     if not targetDisplayName or targetDisplayName == "" then
-        targetDisplayName = NS2PingsLocale.Get("target_unknown")
+        targetDisplayName = PingLocale.Get("target_unknown")
     end
 
     local ping = {
@@ -623,14 +550,14 @@ function GUIPingDisplay:OnPingShow(message)
     table.insert(self.pings, ping)
     PingMinimapMarkers.Attach(ping)
 
-    if PingConfig.GetChatMessages() and NS2PingsChat and NS2PingsChat.Print then
-        NS2PingsChat.Print(ping)
+    if PingConfig.GetChatMessages() and PingChat and PingChat.Print then
+        PingChat.Print(ping)
     end
 
     Print(kTag .. " PING_RECEIVE id=" .. tostring(pingId)
         .. " type=" .. tostring(pingType)
         .. " kind=" .. tostring(kind)
-        .. " point=" .. FormatVector(point)
+        .. " point=" .. PingUtil.FormatVector(point)
         .. " team=" .. tostring(team)
         .. " location=" .. tostring(locationName or "nil"))
 
@@ -691,10 +618,10 @@ function GUIPingDisplay:UpdatePingLOS(ping, coords, now)
         if newShape ~= ping.shape then
             ping.shape = newShape
             ApplyPingShapeVisibility(ping)
-            DebugPrint(kTag .. " PING_SHAPE id=" .. tostring(ping.id)
+            PingUtil.DebugPrint(kTag .. " PING_SHAPE id=" .. tostring(ping.id)
                 .. " shape=" .. newShape
                 .. " los=" .. tostring(clear)
-                .. " t=" .. FormatTime())
+                .. " t=" .. PingUtil.FormatTime())
         end
     end
 
@@ -740,7 +667,7 @@ function GUIPingDisplay:Update(deltaTime)
 
             if ping.distanceText then
                 local distance = (ping.point - coords.origin):GetLength()
-                local distanceString = NS2PingsLocale.Get("distance_units", { distance = math.floor(distance + 0.5) })
+                local distanceString = PingLocale.Get("distance_units", { distance = math.floor(distance + 0.5) })
                 ping.distanceText:SetText(distanceString)
             end
 
@@ -753,7 +680,7 @@ function GUIPingDisplay:Update(deltaTime)
             local colorMode = PingConfig.GetColorblindMode()
             if ping.iconItem and ping.iconSpec and ping.colorMode ~= colorMode then
                 ping.colorMode = colorMode
-                local iconColor = GetPingIconColor(ping)
+                local iconColor = PingLabels.GetPingIconColor(ping)
                 ping.iconItem.baseColor = Color(iconColor.r, iconColor.g, iconColor.b, 1)
             end
 

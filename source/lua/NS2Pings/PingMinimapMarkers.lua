@@ -7,6 +7,7 @@
 -- Deliberately omits the extra information shown by the 3D world marker:
 -- distance, location name, ping-type text and line-of-sight state.
 
+Script.Load("lua/NS2Pings/PingUtil.lua")
 Script.Load("lua/NS2Pings/PingConfig.lua")
 
 PingMinimapMarkers = PingMinimapMarkers or {}
@@ -27,12 +28,6 @@ local kFallbackIcon = "ui/ping_square.dds"
 -- minimap instance so the same ping can be drawn on the minimap, the big map
 -- and the zoom minimap at once.
 local gEntries = {}
-
-local function DebugPrint(message)
-    if NS2PINGS_DEBUG ~= false then
-        Print(message)
-    end
-end
 
 local function AddMinimap(list, seen, minimap)
     if minimap and minimap.minimap and minimap.background and not seen[minimap] then
@@ -311,7 +306,7 @@ function PingMinimapMarkers.Attach(ping)
     for _, minimap in ipairs(GetMinimapInstances()) do
         list[#list + 1] = CreateEntry(minimap, ping)
     end
-    DebugPrint(kTag .. " PING_MAP_ATTACH id=" .. tostring(ping.id)
+    PingUtil.DebugPrint(kTag .. " PING_MAP_ATTACH id=" .. tostring(ping.id)
         .. " markers=" .. tostring(#list))
 end
 
@@ -333,7 +328,7 @@ function PingMinimapMarkers.Detach(ping, keepFading)
         DestroyEntry(list[i])
     end
     gEntries[ping.id] = nil
-    DebugPrint(kTag .. " PING_MAP_DETACH id=" .. tostring(ping.id))
+    PingUtil.DebugPrint(kTag .. " PING_MAP_DETACH id=" .. tostring(ping.id))
 end
 
 function PingMinimapMarkers.Update(pings, now, duration)

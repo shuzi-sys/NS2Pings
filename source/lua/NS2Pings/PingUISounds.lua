@@ -5,14 +5,14 @@
 --   marine: sound/NS2.fev/common/hovar            -> common.fsb
 --   alien : sound/NS2.fev/alien/common/alien_menu/hover -> alien.fsb
 --
--- The wheel-open sound is intentionally a separate logical slot. Its final
--- asset has not been chosen yet, so it currently uses the same per-team hover
--- event as a placeholder. Replace only openEvents when the final sound exists.
+-- The wheel-open sound is a separate logical slot. openEvents currently
+-- mirrors hoverEvents until a dedicated open sound is chosen.
+
+Script.Load("lua/NS2Pings/PingUtil.lua")
 
 PingUISounds = PingUISounds or {}
 
 local kTag = "[NS2PINGS]"
-local DEBUG = NS2PINGS_DEBUG ~= false
 
 local kMarine = kMarineTeamType or 1
 local kAlien = kAlienTeamType or 2
@@ -22,7 +22,7 @@ PingUISounds.hoverEvents = {
     [kAlien] = "sound/NS2.fev/alien/common/alien_menu/hover",
 }
 
--- Placeholder until the open sound is decided.
+-- openEvents mirrors hoverEvents until a dedicated open sound is chosen.
 PingUISounds.openEvents = {
     [kMarine] = PingUISounds.hoverEvents[kMarine],
     [kAlien] = PingUISounds.hoverEvents[kAlien],
@@ -33,12 +33,6 @@ PingUISounds.lastHoverTime = -100
 PingUISounds.lastOpenTime = -100
 PingUISounds.hoverInterval = 0.03
 PingUISounds.openInterval = 0
-
-local function DebugPrint(message)
-    if DEBUG then
-        Print(message)
-    end
-end
 
 local function GetTime()
     if Shared and Shared.GetTime then
@@ -66,7 +60,7 @@ function PingUISounds.GetAsset(eventPath)
     end
 
     PingUISounds.assets[eventPath] = asset
-    DebugPrint(kTag .. " PINGUI_PRECACHE event=" .. tostring(eventPath)
+    PingUtil.DebugPrint(kTag .. " PINGUI_PRECACHE event=" .. tostring(eventPath)
         .. " asset=" .. tostring(asset))
 
     return asset
@@ -101,7 +95,7 @@ local function Play(kind, teamType, eventPath, timeField, interval)
     local asset = PingUISounds.GetAsset(eventPath)
     local ok = pcall(StartSoundEffect, asset)
     if ok then
-        DebugPrint(kTag .. " PINGUI_PLAY kind=" .. tostring(kind)
+        PingUtil.DebugPrint(kTag .. " PINGUI_PLAY kind=" .. tostring(kind)
             .. " team=" .. tostring(teamType)
             .. " event=" .. tostring(eventPath))
     end

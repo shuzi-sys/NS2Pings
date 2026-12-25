@@ -10,30 +10,30 @@
 -- The token stays valid for one input event, so both consumers can check it,
 -- but it expires quickly and never suppresses a later, separate press.
 
-NS2PingsVanillaPing = NS2PingsVanillaPing or {}
+PingVanillaPing = PingVanillaPing or {}
 
 local kTokenLifetime = 0.25
 local kEventWindow = 0.05
 
-function NS2PingsVanillaPing.SuppressNext(key, down)
-    local state = NS2PingsVanillaPing
+function PingVanillaPing.SuppressNext(key, down)
+    local state = PingVanillaPing
     state.pendingKey = key
     state.pendingDown = down
     state.pendingTime = Shared.GetTime()
     state.firstMatchTime = nil
 end
 
-function NS2PingsVanillaPing.Clear()
-    local state = NS2PingsVanillaPing
+function PingVanillaPing.Clear()
+    local state = PingVanillaPing
     state.pendingKey = nil
     state.pendingDown = nil
     state.pendingTime = nil
     state.firstMatchTime = nil
 end
 
-function NS2PingsVanillaPing.ShouldSuppress(key, down)
+function PingVanillaPing.ShouldSuppress(key, down)
 
-    local state = NS2PingsVanillaPing
+    local state = PingVanillaPing
     if state.pendingKey == nil then
         return false
     end

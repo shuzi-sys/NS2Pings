@@ -1,17 +1,17 @@
 -- NS2Pings client ping sounds. Each received NS2PingsPingShow creates one
 -- positional client sound instance; no entity and no extra network message.
 
+Script.Load("lua/NS2Pings/PingUtil.lua")
 Script.Load("lua/NS2Pings/PingLabels.lua")
 Script.Load("lua/NS2Pings/PingConfig.lua")
 
 PingSounds = PingSounds or {}
 
 local kTag = "[NS2PINGS]"
-local DEBUG = NS2PINGS_DEBUG ~= false
 
--- TEMP: use the game's common bank (common.fsb) via its official ping event
--- until the custom per-type sounds are finalized.
-local kTemporaryPingSound = "sound/NS2.fev/common/ping"
+-- All ping types currently use the game's common bank event; per-type sounds
+-- are configured in PingSounds.definitions below.
+local kDefaultPingSound = "sound/NS2.fev/common/ping"
 
 -- Keep the ping directional (panning) but remove distance attenuation:
 -- the listener is always inside minDistance, so FMOD keeps full volume.
@@ -21,19 +21,17 @@ local kPingSoundMaxDistance = 100001
 -- Per-type configuration. Add sound files with the matching default names in
 -- source/soundsrc/; missing files are skipped safely. Changing volume or
 -- distance only needs this table.
-PingSounds.definitions = {
-    marker = { file = kTemporaryPingSound, volume = 1.0, minDistance = kPingSoundMinDistance, maxDistance = kPingSoundMaxDistance },
-    caution = { file = kTemporaryPingSound, volume = 1.0, minDistance = kPingSoundMinDistance, maxDistance = kPingSoundMaxDistance },
-    push = { file = kTemporaryPingSound, volume = 1.0, minDistance = kPingSoundMinDistance, maxDistance = kPingSoundMaxDistance },
-    on_my_way = { file = kTemporaryPingSound, volume = 1.0, minDistance = kPingSoundMinDistance, maxDistance = kPingSoundMaxDistance },
-    lets_fight = { file = kTemporaryPingSound, volume = 1.0, minDistance = kPingSoundMinDistance, maxDistance = kPingSoundMaxDistance },
-    help = { file = kTemporaryPingSound, volume = 1.0, minDistance = kPingSoundMinDistance, maxDistance = kPingSoundMaxDistance },
-    scan_vision = { file = kTemporaryPingSound, volume = 1.0, minDistance = kPingSoundMinDistance, maxDistance = kPingSoundMaxDistance },
-    enemy_missing = { file = kTemporaryPingSound, volume = 1.0, minDistance = kPingSoundMinDistance, maxDistance = kPingSoundMaxDistance },
-    spotted = { file = kTemporaryPingSound, volume = 1.0, minDistance = kPingSoundMinDistance, maxDistance = kPingSoundMaxDistance },
-}
+PingSounds.definitions = {}
+for _, typeKey in ipairs(PingLabels.typeKeys) do
+    PingSounds.definitions[typeKey] = {
+        file = kDefaultPingSound,
+        volume = 1.0,
+        minDistance = kPingSoundMinDistance,
+        maxDistance = kPingSoundMaxDistance,
+    }
+end
 
--- Provisional global gain for all ping sounds. The final instance volume is:
+-- Global gain for all ping sounds. The final instance volume is:
 --   def.volume * PingSounds.volumeScale * soundVolumeOption (manual .wav only)
 -- For .fev events the engine applies soundVolume, so the factor is 1.0 here.
 PingSounds.volumeScale = 1.0
@@ -44,12 +42,6 @@ local function GetSoundEffectVolumeOption()
         return math.max(0, math.min(1, value / 100)), value
     end
     return 1, 100
-end
-
-local function DebugPrint(message)
-    if DEBUG then
-        Print(message)
-    end
 end
 
 local function GetSoundIndexSafe(path)
@@ -122,7 +114,7 @@ local function PrecacheDefinition(key, def)
 
     end
 
-    DebugPrint(kTag .. " PINGSOUND resolve key=" .. tostring(key)
+    PingUtil.DebugPrint(kTag .. " PINGSOUND resolve key=" .. tostring(key)
         .. " file=" .. tostring(path)
         .. " exists=" .. tostring(fileExists)
         .. " fev=" .. tostring(isFev)
@@ -134,12 +126,12 @@ local function PrecacheDefinition(key, def)
 
     if index == 0 then
         def.index = 0
-        DebugPrint(kTag .. " PINGSOUND missing key=" .. tostring(key) .. " file=" .. tostring(path))
+        PingUtil.DebugPrint(kTag .. " PINGSOUND missing key=" .. tostring(key) .. " file=" .. tostring(path))
         return
     end
 
     def.index = index
-    DebugPrint(kTag .. " PINGSOUND precached key=" .. tostring(key)
+    PingUtil.DebugPrint(kTag .. " PINGSOUND precached key=" .. tostring(key)
         .. " file=" .. tostring(path)
         .. " index=" .. tostring(index)
         .. " variant=" .. tostring(variant))
@@ -179,7 +171,7 @@ function PingSounds.Play(pingType, origin)
     local finalVolume = math.max(0, baseVolume * volumeScale * optionFactor * configVolume)
 
     if applySoundVolume and finalVolume <= 0 then
-        DebugPrint(kTag .. " PINGSOUND muted key=" .. tostring(key)
+        PingUtil.DebugPrint(kTag .. " PINGSOUND muted key=" .. tostring(key)
             .. " base=" .. string.format("%.3f", baseVolume)
             .. " scale=" .. string.format("%.3f", volumeScale)
             .. " mode=" .. volumeMode
@@ -211,7 +203,7 @@ function PingSounds.Play(pingType, origin)
     end
     instance:SetVolume(finalVolume)
 
-    DebugPrint(kTag .. " PINGSOUND volume key=" .. tostring(key)
+    PingUtil.DebugPrint(kTag .. " PINGSOUND volume key=" .. tostring(key)
         .. " base=" .. string.format("%.3f", baseVolume)
         .. " scale=" .. string.format("%.3f", volumeScale)
         .. " mode=" .. volumeMode
@@ -219,7 +211,7 @@ function PingSounds.Play(pingType, origin)
         .. " optionFactor=" .. string.format("%.3f", optionFactor)
         .. " configVolume=" .. string.format("%.3f", configVolume)
         .. " final=" .. string.format("%.3f", finalVolume))
-    DebugPrint(kTag .. " PINGSOUND play key=" .. tostring(key)
+    PingUtil.DebugPrint(kTag .. " PINGSOUND play key=" .. tostring(key)
         .. " index=" .. tostring(def.index)
         .. " point=" .. string.format("%.1f,%.1f,%.1f", origin.x, origin.y, origin.z)
         .. " volume=" .. string.format("%.3f", finalVolume)

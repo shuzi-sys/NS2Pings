@@ -11,11 +11,11 @@
 -- a voice request, it also stops consuming the key event, so InputHandler
 -- keeps the physical key state and the ping wheel stays open while held.
 
-Script.Load("lua/NS2Pings/NS2PingsVanillaPing.lua")
+Script.Load("lua/NS2Pings/PingVanillaPing.lua")
 
-if not NS2PingsGUIRequestMenuWrapped and GUIRequestMenu then
+if not PING_REQUEST_MENU_POST_INSTALLED and GUIRequestMenu then
 
-    NS2PingsGUIRequestMenuWrapped = true
+    PING_REQUEST_MENU_POST_INSTALLED = true
 
     local oldSendKeyEvent = GUIRequestMenu.SendKeyEvent
 
@@ -23,8 +23,8 @@ if not NS2PingsGUIRequestMenuWrapped and GUIRequestMenu then
 
         local baseGetIsBinding = GetIsBinding
         local suppress = oldSendKeyEvent
-            and NS2PingsVanillaPing
-            and NS2PingsVanillaPing.ShouldSuppress(key, down)
+            and PingVanillaPing
+            and PingVanillaPing.ShouldSuppress(key, down)
             and baseGetIsBinding
             and baseGetIsBinding(key, "PingLocation")
 

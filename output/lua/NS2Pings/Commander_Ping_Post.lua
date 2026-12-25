@@ -4,18 +4,18 @@
 -- same key event. Returning false lets Commander:SendKeyEvent continue with
 -- its other bindings and fall through to Player.SendKeyEvent.
 
-Script.Load("lua/NS2Pings/NS2PingsVanillaPing.lua")
+Script.Load("lua/NS2Pings/PingVanillaPing.lua")
 
-if not NS2PingsCommanderPingWrapped then
+if not PING_COMMANDER_PING_POST_INSTALLED then
 
-    NS2PingsCommanderPingWrapped = true
+    PING_COMMANDER_PING_POST_INSTALLED = true
 
     local oldCheck = CheckKeyEventForCommanderPing
 
     function CheckKeyEventForCommanderPing(key, down)
 
-        if NS2PingsVanillaPing
-            and NS2PingsVanillaPing.ShouldSuppress(key, down) then
+        if PingVanillaPing
+            and PingVanillaPing.ShouldSuppress(key, down) then
             -- Preserve the vanilla side effect: any mouse button disarms the
             -- "ping button" mode.
             if down and SetCommanderPingEnabled then

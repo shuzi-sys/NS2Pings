@@ -5,19 +5,54 @@
 -- type plus the entity that was hit; the ping point itself stays where it was
 -- captured on the client.
 
-NS2PingsPingType = NS2PingsPingType or {
-    marker = 0,
-    caution = 1,
-    push = 2,
-    on_my_way = 3,
-    lets_fight = 4,
-    help = 5,
-    scan_vision = 6,
-    enemy_missing = 7,
-    spotted = 8,
+PingActionDefs = PingActionDefs or {}
+
+-- Canonical ping types. Values are 0..8 in this order; the wheel sectors are
+-- the eight non-marker types.
+PingActionDefs.typeKeys = {
+    "marker",
+    "caution",
+    "push",
+    "on_my_way",
+    "lets_fight",
+    "help",
+    "scan_vision",
+    "enemy_missing",
+    "spotted",
 }
 
-NS2PingsAction = NS2PingsAction or {
+PingActionDefs.sectorKeys = {
+    "caution",
+    "push",
+    "on_my_way",
+    "lets_fight",
+    "help",
+    "scan_vision",
+    "enemy_missing",
+    "spotted",
+}
+
+PingActionDefs.PingType = {}
+PingActionDefs.typeByKey = {}
+PingActionDefs.keyByType = {}
+
+for index, key in ipairs(PingActionDefs.typeKeys) do
+    local pingType = index - 1
+    PingActionDefs.PingType[key] = pingType
+    PingActionDefs.typeByKey[key] = pingType
+    PingActionDefs.keyByType[pingType] = key
+end
+
+PingActionDefs.PingTypeMin = 0
+PingActionDefs.PingTypeMax = #PingActionDefs.typeKeys - 1
+
+PingActionDefs.PingKind = {
+    world = 0,
+    entity = 1,
+    air = 2,
+}
+
+PingActionDefs.Action = {
     default = 0,
     attack = 1,
     defend = 2,
@@ -30,26 +65,26 @@ NS2PingsAction = NS2PingsAction or {
 }
 
 local kActionKeyByValue = {
-    [NS2PingsAction.attack] = "attack",
-    [NS2PingsAction.defend] = "defend",
-    [NS2PingsAction.pickup] = "pickup",
-    [NS2PingsAction.weld] = "weld",
-    [NS2PingsAction.retreat] = "retreat",
-    [NS2PingsAction.build_resource_tower] = "build_resource_tower",
-    [NS2PingsAction.build_harvester] = "build_harvester",
-    [NS2PingsAction.build] = "build",
+    [PingActionDefs.Action.attack] = "attack",
+    [PingActionDefs.Action.defend] = "defend",
+    [PingActionDefs.Action.pickup] = "pickup",
+    [PingActionDefs.Action.weld] = "weld",
+    [PingActionDefs.Action.retreat] = "retreat",
+    [PingActionDefs.Action.build_resource_tower] = "build_resource_tower",
+    [PingActionDefs.Action.build_harvester] = "build_harvester",
+    [PingActionDefs.Action.build] = "build",
 }
 
--- Visual keys are intentionally data-driven. Weld/Heal are the same action but
--- use a team-specific label/icon; both use the Help green in chat. Attack uses
--- the same red as the Caution ping. Build uses the Help icon/color temporarily.
--- When custom .dds art arrives, point iconKey/colorKey at the new keys and add
--- the matching PingLabels.icons/colors entries.
-NS2PingsActionVisuals = NS2PingsActionVisuals or {
-    [NS2PingsAction.attack] = { labelKey = "attack", iconKey = "target", colorKey = "caution" },
-    [NS2PingsAction.defend] = { labelKey = "defend", iconKey = "push", colorKey = "push" },
-    [NS2PingsAction.pickup] = { labelKey = "pickup", iconKey = "push", colorKey = "push" },
-    [NS2PingsAction.weld] = {
+-- Visual keys are data-driven. Weld/Heal are the same action with a
+-- team-specific label/icon; both use the Help green in chat. Attack uses the
+-- same red as Caution. Build uses the Help icon/color until custom art exists.
+-- Custom art is added by pointing iconKey/colorKey at new keys and adding the
+-- matching PingLabels.icons/colors entries.
+PingActionDefs.ActionVisuals = PingActionDefs.ActionVisuals or {
+    [PingActionDefs.Action.attack] = { labelKey = "attack", iconKey = "target", colorKey = "caution" },
+    [PingActionDefs.Action.defend] = { labelKey = "defend", iconKey = "push", colorKey = "push" },
+    [PingActionDefs.Action.pickup] = { labelKey = "pickup", iconKey = "push", colorKey = "push" },
+    [PingActionDefs.Action.weld] = {
         labelKey = "weld",
         iconKey = "push",
         colorKey = "help",
@@ -59,19 +94,19 @@ NS2PingsActionVisuals = NS2PingsActionVisuals or {
             [2] = { labelKey = "heal", iconKey = "push", colorKey = "help" },
         },
     },
-    [NS2PingsAction.retreat] = { labelKey = "retreat", iconKey = "push", colorKey = "push" },
-    [NS2PingsAction.build_resource_tower] = { labelKey = "build_resource_tower", iconKey = "push", colorKey = "push" },
-    [NS2PingsAction.build_harvester] = { labelKey = "build_harvester", iconKey = "push", colorKey = "push" },
-    [NS2PingsAction.build] = { labelKey = "build", iconKey = "help", colorKey = "help", fallbackIconKey = "help" },
+    [PingActionDefs.Action.retreat] = { labelKey = "retreat", iconKey = "push", colorKey = "push" },
+    [PingActionDefs.Action.build_resource_tower] = { labelKey = "build_resource_tower", iconKey = "push", colorKey = "push" },
+    [PingActionDefs.Action.build_harvester] = { labelKey = "build_harvester", iconKey = "push", colorKey = "push" },
+    [PingActionDefs.Action.build] = { labelKey = "build", iconKey = "help", colorKey = "help", fallbackIconKey = "help" },
 }
 
-function NS2PingsGetActionKey(action)
+function PingActionDefs.GetActionKey(action)
     return kActionKeyByValue[action]
 end
 
-function NS2PingsGetActionVisual(action, teamType)
+function PingActionDefs.GetActionVisual(action, teamType)
 
-    local visual = NS2PingsActionVisuals[action]
+    local visual = PingActionDefs.ActionVisuals[action]
     if not visual then
         return nil
     end
@@ -222,7 +257,7 @@ end
 --   buildPercent: construction progress percentage
 --   weldable / canBeWelded: marine repair
 --   healable / canBeHealed: alien repair (LiveMixin)
-function NS2PingsGetTargetInfo(entity, player)
+function PingActionDefs.GetTargetInfo(entity, player)
 
     if not entity or not player then
         return nil
@@ -235,7 +270,7 @@ function NS2PingsGetTargetInfo(entity, player)
     if entity:isa("ResourcePoint") then
         local attached = entity.GetAttached and entity:GetAttached() or nil
         if attached then
-            return NS2PingsGetTargetInfo(attached, player)
+            return PingActionDefs.GetTargetInfo(attached, player)
         end
         local teamType = player.GetTeamType and player:GetTeamType() or nil
         if teamType == kMarineTeamType then
@@ -347,11 +382,11 @@ local function ResolveFriendlyUnitMarker(info, isAlien)
     return "defend"
 end
 
-function NS2PingsResolvePingAction(pingType, entity, player)
+function PingActionDefs.ResolvePingAction(pingType, entity, player)
 
-    local info = NS2PingsGetTargetInfo(entity, player)
+    local info = PingActionDefs.GetTargetInfo(entity, player)
     if not info then
-        return NS2PingsAction.default, nil
+        return PingActionDefs.Action.default, nil
     end
 
     local teamType = nil
@@ -366,7 +401,7 @@ function NS2PingsResolvePingAction(pingType, entity, player)
     local category = info.category
     local actionKey = nil
 
-    if pingType == NS2PingsPingType.marker then
+    if pingType == PingActionDefs.PingType.marker then
 
         if category == "resource_point_marine" then
             actionKey = "build_resource_tower"
@@ -384,14 +419,14 @@ function NS2PingsResolvePingAction(pingType, entity, player)
             actionKey = "pickup"
         end
 
-    elseif pingType == NS2PingsPingType.caution then
+    elseif pingType == PingActionDefs.PingType.caution then
 
         if category == "enemy_structure" or category == "enemy_live" or category == "enemy_player" or
             category == "enemy_pickup" then
             actionKey = "retreat"
         end
 
-    elseif pingType == NS2PingsPingType.help then
+    elseif pingType == PingActionDefs.PingType.help then
 
         if category == "friendly_structure" then
             -- Help on a friendly structure always calls for defense,
@@ -408,9 +443,9 @@ function NS2PingsResolvePingAction(pingType, entity, player)
     end
 
     if not actionKey then
-        return NS2PingsAction.default, info
+        return PingActionDefs.Action.default, info
     end
 
-    return NS2PingsAction[actionKey], info
+    return PingActionDefs.Action[actionKey], info
 
 end

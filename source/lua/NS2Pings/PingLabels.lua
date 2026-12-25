@@ -4,58 +4,16 @@ PingLabels = PingLabels or {}
 
 Script.Load("lua/NS2Pings/PingActionDefs.lua")
 
-if not NS2PingsLocale and Script and Script.Load then
-    Script.Load("lua/NS2Pings/Localization/Localization.lua")
+if not PingLocale and Script and Script.Load then
+    Script.Load("lua/NS2Pings/Localization/PingLocale.lua")
 end
 
-PingLabels.sectorKeys = {
-    "caution",
-    "push",
-    "on_my_way",
-    "lets_fight",
-    "help",
-    "scan_vision",
-    "enemy_missing",
-    "spotted",
-}
-
--- Canonical ping types. Type 0 is the center marker; types 1..8 match the
--- eight wheel sectors.
-PingLabels.typeKeys = {
-    "marker",
-    "caution",
-    "push",
-    "on_my_way",
-    "lets_fight",
-    "help",
-    "scan_vision",
-    "enemy_missing",
-    "spotted",
-}
-
-PingLabels.typeByKey = {
-    marker = 0,
-    caution = 1,
-    push = 2,
-    on_my_way = 3,
-    lets_fight = 4,
-    help = 5,
-    scan_vision = 6,
-    enemy_missing = 7,
-    spotted = 8,
-}
-
-PingLabels.keyByType = {
-    [0] = "marker",
-    [1] = "caution",
-    [2] = "push",
-    [3] = "on_my_way",
-    [4] = "lets_fight",
-    [5] = "help",
-    [6] = "scan_vision",
-    [7] = "enemy_missing",
-    [8] = "spotted",
-}
+-- Type tables come from PingActionDefs so the client preview and the server
+-- authority share one definition.
+PingLabels.sectorKeys = PingActionDefs.sectorKeys
+PingLabels.typeKeys = PingActionDefs.typeKeys
+PingLabels.typeByKey = PingActionDefs.typeByKey
+PingLabels.keyByType = PingActionDefs.keyByType
 
 -- Fixed ping colors, independent of the player's team. Sector keys match
 -- PingLabels.sectorKeys; marker has no icon.
@@ -98,6 +56,7 @@ PingLabels.colorblindPalettes = {
         on_my_way = { 0.337, 0.706, 0.914 },
         lets_fight = { 1.000, 1.000, 1.000 },
         help = { 0.000, 0.620, 0.451 },
+        pickup = { 0.000, 0.620, 0.451 },
         scan_vision = { 0.000, 0.898, 0.659 },
         enemy_missing = { 0.941, 0.894, 0.259 },
         spotted = { 0.741, 0.741, 0.741 },
@@ -108,6 +67,7 @@ PingLabels.colorblindPalettes = {
         on_my_way = { 0.337, 0.706, 0.914 },
         lets_fight = { 1.000, 1.000, 1.000 },
         help = { 0.000, 0.620, 0.451 },
+        pickup = { 0.000, 0.620, 0.451 },
         scan_vision = { 0.000, 0.898, 0.659 },
         enemy_missing = { 0.941, 0.894, 0.259 },
         spotted = { 0.741, 0.741, 0.741 },
@@ -118,6 +78,7 @@ PingLabels.colorblindPalettes = {
         on_my_way = { 0.969, 0.506, 0.749 },
         lets_fight = { 1.000, 1.000, 1.000 },
         help = { 0.102, 0.588, 0.255 },
+        pickup = { 0.102, 0.588, 0.255 },
         scan_vision = { 0.000, 0.898, 0.659 },
         enemy_missing = { 0.992, 0.682, 0.380 },
         spotted = { 0.741, 0.741, 0.741 },
@@ -194,7 +155,7 @@ local function GetPickupIconSpec(techId)
 
 end
 
-local function GetTeamColor(team)
+function PingLabels.GetTeamColor(team)
 
     -- The default marker uses these float colors in the world display and the
     -- minimap, so use the same source for team-tinted icons.
@@ -227,12 +188,26 @@ local function MakeIconSpec(spec, colorKey, tintKey)
 
 end
 
--- Shared color identifier: the same action colorKey drives the chat text
--- (GetActionVisual) and the action icon (GetPingIconSpec).
+-- Single color resolver shared by the chat text (GetActionVisual) and the
+-- action icon (GetPingIconSpec).
+local function ResolveActionColorKey(action, teamType, targetTechId)
+    local visual = PingActionDefs.GetActionVisual(action, teamType)
+    local colorKey = visual and visual.colorKey or "push"
+    local pickupSpec = GetPickupIconSpec(targetTechId)
+
+    if action == PingActionDefs.Action.defend then
+        colorKey = "help"
+    elseif pickupSpec and action == PingActionDefs.Action.pickup then
+        colorKey = "help"
+    elseif action == PingActionDefs.Action.build_resource_tower or action == PingActionDefs.Action.build_harvester then
+        colorKey = "team"
+    end
+
+    return colorKey
+end
+
 local function GetActionColorKey(action, teamType, targetTechId)
-    local visual = PingLabels.GetActionVisual
-        and PingLabels.GetActionVisual(action, teamType, targetTechId) or nil
-    return visual and visual.colorKey or "push"
+    return ResolveActionColorKey(action, teamType, targetTechId)
 end
 
 function PingLabels.FitIconSize(target, width, height)
@@ -253,11 +228,11 @@ function PingLabels.GetPingIconSpec(ping)
         return nil
     end
 
-    local action = ping.action or NS2PingsAction.default
+    local action = ping.action or PingActionDefs.Action.default
     local team = ping.team
     local techId = ping.targetTechId
 
-    if action == NS2PingsAction.default then
+    if action == PingActionDefs.Action.default then
         local typeKey = PingLabels.GetTypeKey(ping.pingType)
         return {
             texture = PingLabels.GetIcon(typeKey),
@@ -267,33 +242,33 @@ function PingLabels.GetPingIconSpec(ping)
     end
 
     local pickupSpec = GetPickupIconSpec(techId)
-    if pickupSpec and (action == NS2PingsAction.defend or action == NS2PingsAction.pickup) then
+    if pickupSpec and (action == PingActionDefs.Action.defend or action == PingActionDefs.Action.pickup) then
         return MakeIconSpec(pickupSpec, GetActionColorKey(action, team, techId), "pickup")
     end
 
-    if action == NS2PingsAction.attack then
+    if action == PingActionDefs.Action.attack then
         local colorKey = GetActionColorKey(action, team, techId)
         return MakeIconSpec(kActionIconSpecs.attack, colorKey, colorKey)
     end
 
-    if action == NS2PingsAction.defend then
+    if action == PingActionDefs.Action.defend then
         return MakeIconSpec(kActionIconSpecs.defend, GetActionColorKey(action, team, techId), "help")
     end
 
-    if action == NS2PingsAction.build_resource_tower then
+    if action == PingActionDefs.Action.build_resource_tower then
         return MakeIconSpec(kActionIconSpecs.rt_marine, GetActionColorKey(action, team, techId), "team")
     end
 
-    if action == NS2PingsAction.build_harvester then
+    if action == PingActionDefs.Action.build_harvester then
         return MakeIconSpec(kActionIconSpecs.rt_alien, GetActionColorKey(action, team, techId), "team")
     end
 
-    if action == NS2PingsAction.build then
+    if action == PingActionDefs.Action.build then
         local spec = team == kAlienTeam and kActionIconSpecs.build_alien or kActionIconSpecs.build_marine
         return MakeIconSpec(spec, GetActionColorKey(action, team, techId), "native")
     end
 
-    if action == NS2PingsAction.weld then
+    if action == PingActionDefs.Action.weld then
         local spec = team == kAlienTeam and kActionIconSpecs.heal or kActionIconSpecs.weld
         return MakeIconSpec(spec, GetActionColorKey(action, team, techId), "native")
     end
@@ -315,9 +290,7 @@ function PingLabels.GetPingIconColor(ping)
     if tintKey == "native" then
         return Color(1, 1, 1, 1)
     elseif tintKey == "team" or tintKey == "marker" then
-        return GetTeamColor(ping and ping.team)
-    elseif tintKey == "pickup" then
-        return PingLabels.GetColor("pickup")
+        return PingLabels.GetTeamColor(ping and ping.team)
     end
 
     if PingConfig and PingConfig.GetPingColor then
@@ -329,15 +302,15 @@ function PingLabels.GetPingIconColor(ping)
 end
 
 function PingLabels.Get(key)
-    if NS2PingsLocale then
-        return NS2PingsLocale.Get(key)
+    if PingLocale then
+        return PingLocale.Get(key)
     end
     return key or ""
 end
 
 function PingLabels.GetDescription(key)
-    if NS2PingsLocale then
-        return NS2PingsLocale.Get(tostring(key) .. "_desc")
+    if PingLocale then
+        return PingLocale.Get(tostring(key) .. "_desc")
     end
     return key or ""
 end
@@ -351,7 +324,7 @@ end
 -- Defend or Pick up.
 function PingLabels.GetActionVisual(action, teamType, targetTechId)
 
-    local visual = NS2PingsGetActionVisual and NS2PingsGetActionVisual(action, teamType) or nil
+    local visual = PingActionDefs.GetActionVisual and PingActionDefs.GetActionVisual(action, teamType) or nil
     if not visual then
         return nil
     end
@@ -368,16 +341,7 @@ function PingLabels.GetActionVisual(action, teamType, targetTechId)
         end
     end
 
-    local colorKey = visual.colorKey or "push"
-    local pickupSpec = GetPickupIconSpec(targetTechId)
-
-    if action == NS2PingsAction.defend then
-        colorKey = "help"
-    elseif pickupSpec and action == NS2PingsAction.pickup then
-        colorKey = "help"
-    elseif action == NS2PingsAction.build_resource_tower or action == NS2PingsAction.build_harvester then
-        colorKey = "team"
-    end
+    local colorKey = ResolveActionColorKey(action, teamType, targetTechId)
 
     return {
         labelKey = visual.labelKey,

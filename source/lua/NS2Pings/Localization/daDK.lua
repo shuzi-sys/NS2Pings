@@ -3,7 +3,7 @@
 -- STATUS: draft
 -- REVIEW: Push, Caution, Let's fight, Enemy missing and Weapons here may need native review.
 
-NS2PingsLocale.Register("NS2Pings", "daDK", {
+PingLocale.Register("NS2Pings", "daDK", {
 
     -- Ping names.
     caution = "Forsigtig",

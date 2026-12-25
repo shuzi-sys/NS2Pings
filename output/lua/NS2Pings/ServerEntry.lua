@@ -5,12 +5,12 @@ local kTag = "[NS2PINGS]"
 
 Script.Load("lua/NS2Pings/PingActionDefs.lua")
 
-local kPingTypeMin = 0
-local kPingTypeMax = 8
+local kPingTypeMin = PingActionDefs.PingTypeMin
+local kPingTypeMax = PingActionDefs.PingTypeMax
 
-local kKindWorld = 0
-local kKindEntity = 1
-local kKindAir = 2
+local kKindWorld = PingActionDefs.PingKind.world
+local kKindEntity = PingActionDefs.PingKind.entity
+local kKindAir = PingActionDefs.PingKind.air
 
 local function FormatVector(v)
     return string.format("%.1f,%.1f,%.1f", v.x, v.y, v.z)
@@ -188,9 +188,9 @@ local function OnNS2PingsPing(client, message)
         target = Shared.GetEntity(targetEntityId)
     end
 
-    local action, targetInfo = NS2PingsResolvePingAction(pingType, target, player)
-    if action == nil or action == NS2PingsAction.default then
-        action = NS2PingsAction.default
+    local action, targetInfo = PingActionDefs.ResolvePingAction(pingType, target, player)
+    if action == nil or action == PingActionDefs.Action.default then
+        action = PingActionDefs.Action.default
     end
 
     local targetName = ""
@@ -203,10 +203,10 @@ local function OnNS2PingsPing(client, message)
     -- Resource-point build pings are location-only. A structure that is still
     -- under construction uses the new generic Build action and does carry the
     -- target/tech id plus construction progress.
-    local locationOnly = action == NS2PingsAction.build_resource_tower or
-        action == NS2PingsAction.build_harvester
+    local locationOnly = action == PingActionDefs.Action.build_resource_tower or
+        action == PingActionDefs.Action.build_harvester
 
-    if action ~= NS2PingsAction.default and targetInfo and not locationOnly then
+    if action ~= PingActionDefs.Action.default and targetInfo and not locationOnly then
         local targetEntity = targetInfo.targetEntity
         if targetEntity then
             if targetEntity:isa("Player") then
@@ -214,7 +214,7 @@ local function OnNS2PingsPing(client, message)
             else
                 targetTechId = targetInfo.displayTechId or 0
             end
-            if action == NS2PingsAction.build then
+            if action == PingActionDefs.Action.build then
                 buildPercent = targetInfo.buildPercent or 0
                 showBuild = true
             elseif targetInfo.showHealth then

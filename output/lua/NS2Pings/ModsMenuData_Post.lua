@@ -16,97 +16,53 @@ for _, category in ipairs(gModsCategories) do
     end
 end
 
-local function CreateCheckboxEntry(definition)
-    return
-    {
-        name = definition.key,
-        class = OP_TT_Checkbox,
-        params =
-        {
-            useResetButton = true,
-            optionPath = definition.path,
-            optionType = "bool",
-            default = definition.default,
-        },
-        properties =
-        {
-            { "Label", definition.label },
-        },
-    }
-end
+local kWidgetClasses = {
+    checkbox = OP_TT_Checkbox,
+    slider = OP_TT_Number,
+    dropdown = OP_TT_Choice,
+    keybind = OP_TT_Keybind,
+}
 
-local function CreateSliderEntry(definition)
-    return
-    {
-        name = definition.key,
-        class = OP_TT_Number,
-        params =
-        {
-            useResetButton = true,
-            optionPath = definition.path,
-            optionType = definition.type,
-            default = definition.default,
-            minValue = definition.min,
-            maxValue = definition.max,
-            decimalPlaces = definition.decimals,
-        },
-        properties =
-        {
-            { "Label", definition.label },
-        },
-    }
-end
+local function CreateEntry(definition)
 
-local function CreateDropdownEntry(definition)
-    return
-    {
-        name = definition.key,
-        class = OP_TT_Choice,
-        params =
-        {
-            useResetButton = true,
-            optionPath = definition.path,
-            optionType = definition.type,
-            default = definition.default,
-            choices = definition.choices,
-        },
-        properties =
-        {
-            { "Label", definition.label },
-        },
-    }
-end
+    local widgetClass = kWidgetClasses[definition.widget]
+    if not widgetClass then
+        return nil
+    end
 
-local function CreateKeybindEntry(definition)
-    return
-    {
-        name = definition.key,
-        class = OP_TT_Keybind,
-        params =
-        {
+    local params
+    if definition.widget == "keybind" then
+        params = {
             optionPath = definition.path,
             optionType = "string",
             default = definition.default,
             bindGroup = definition.bindGroup,
-        },
-        properties =
-        {
+        }
+    else
+        params = {
+            useResetButton = true,
+            optionPath = definition.path,
+            optionType = definition.type,
+            default = definition.default,
+        }
+        if definition.widget == "slider" then
+            params.minValue = definition.min
+            params.maxValue = definition.max
+            params.decimalPlaces = definition.decimals
+        elseif definition.widget == "dropdown" then
+            params.choices = definition.choices
+        end
+    end
+
+    return {
+        name = definition.key,
+        class = widgetClass,
+        params = params,
+        properties = {
             { "Label", definition.label },
         },
     }
-end
 
-local function CreateEntry(definition)
-    if definition.widget == "checkbox" then
-        return CreateCheckboxEntry(definition)
-    elseif definition.widget == "slider" then
-        return CreateSliderEntry(definition)
-    elseif definition.widget == "dropdown" then
-        return CreateDropdownEntry(definition)
-    elseif definition.widget == "keybind" then
-        return CreateKeybindEntry(definition)
-    end
-    return nil
 end
 
 local entries = {}
@@ -164,7 +120,7 @@ table.insert(entries,
     class = GUIMenuButton,
     properties =
     {
-        { "Label", NS2PingsLocale.Get("reset_options") },
+        { "Label", PingLocale.Get("reset_options") },
     },
     postInit =
     {
@@ -183,7 +139,7 @@ table.insert(gModsCategories,
         class = GUIMenuCategoryDisplayBoxEntry,
         params =
         {
-            label = NS2PingsLocale.Get("category_pings"),
+            label = PingLocale.Get("category_pings"),
         },
     },
     contentsConfig = ModsMenuUtils.CreateBasicModsMenuContents

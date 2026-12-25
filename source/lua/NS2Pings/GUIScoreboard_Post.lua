@@ -4,7 +4,7 @@
 -- added after vanilla has built the menu, so it coexists with the vanilla
 -- profile/mute buttons and with other mods that use the same extension point.
 
-Script.Load("lua/NS2Pings/NS2PingsMute.lua")
+Script.Load("lua/NS2Pings/PingMute.lua")
 Script.Load("lua/NS2Pings/PingChatStrings.lua")
 
 if not GUIScoreboard then
@@ -12,7 +12,7 @@ if not GUIScoreboard then
     return
 end
 
-if GUIScoreboard._ns2pingsMuteHookInstalled then
+if GUIScoreboard._pingMuteHookInstalled then
     return
 end
 
@@ -22,7 +22,7 @@ if not oldSendKeyEvent then
     return
 end
 
-GUIScoreboard._ns2pingsMuteHookInstalled = true
+GUIScoreboard._pingMuteHookInstalled = true
 
 local function GetMenuColors(menu)
 
@@ -56,8 +56,8 @@ local function AddMutePingsOption(scoreboard)
         return
     end
 
-    -- The local player keeps the vanilla menu only; pinging yourself is not a
-    -- real use case and the testing hook is no longer needed.
+    -- The local player keeps the vanilla menu only; muting your own pings is
+    -- not a real use case.
     if Client and Client.GetLocalClientIndex
         and clientIndex == Client.GetLocalClientIndex() then
         return
@@ -78,13 +78,13 @@ local function AddMutePingsOption(scoreboard)
         end
     end
 
-    local muted = NS2PingsMute.IsMutedForPlayer(clientIndex, steamId)
+    local muted = PingMute.IsMutedForPlayer(clientIndex, steamId)
     local label = PingChatStrings.Get(muted and "unmute_pings" or "mute_pings")
     local bgColor, bgHighlightColor = GetMenuColors(menu)
 
     local callback = function()
-        local newMuted = not NS2PingsMute.IsMutedForPlayer(clientIndex, steamId)
-        NS2PingsMute.SetMuted(clientIndex, steamId, entityId, newMuted)
+        local newMuted = not PingMute.IsMutedForPlayer(clientIndex, steamId)
+        PingMute.SetMuted(clientIndex, steamId, entityId, newMuted)
         Print("[NS2PINGS] MUTE_PINGS client=" .. tostring(clientIndex)
             .. " steam=" .. tostring(steamId)
             .. " entity=" .. tostring(entityId)

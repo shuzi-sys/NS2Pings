@@ -1,6 +1,5 @@
--- NS2Pings shared entry: network messages used for ping requests and display.
--- Step (c): client -> server request.
--- Step (d1): server -> clients display message.
+-- NS2Pings shared entry: network messages for ping requests and display.
+-- Client -> server: ping request; server -> clients: ping display.
 
 Script.Load("lua/NS2Pings/PingActionDefs.lua")
 
@@ -9,12 +8,6 @@ if NS2PINGS_DEBUG == nil then
 end
 
 local kTag = "[NS2PINGS]"
-
-NS2PingsPingKind = {
-    world = 0,
-    entity = 1,
-    air = 2,
-}
 
 -- Field types verified against the game's own network messages:
 --   * pingType/kind use the same "integer (min to max)" form as other
@@ -86,7 +79,7 @@ function BuildNS2PingsPingShowMessage(pingId, pingType, kind, point, normal, tea
     message.normal = normal
     message.team = team
     message.sourcePlayerId = sourcePlayerId
-    message.action = action or NS2PingsAction.default
+    message.action = action or PingActionDefs.Action.default
     message.targetName = targetName or ""
     message.targetTechId = targetTechId or 0
     message.healthPercent = healthPercent or 0

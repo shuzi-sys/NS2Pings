@@ -12,18 +12,11 @@ Script.Load("lua/NS2Pings/PingLabels.lua")
 Script.Load("lua/NS2Pings/PingChatStrings.lua")
 Script.Load("lua/NS2Pings/PingConfig.lua")
 
-NS2PingsChat = NS2PingsChat or {}
+PingChat = PingChat or {}
 
 local kMessageColorDarken = 0.8
-local kDefaultAction = NS2PingsAction and NS2PingsAction.default or 0
+local kDefaultAction = PingActionDefs.Action and PingActionDefs.Action.default or 0
 local kWhiteColor = Color(1, 1, 1, 1)
-
-local function GetPingColor(key)
-    if PingConfig and PingConfig.GetPingColor then
-        return PingConfig.GetPingColor(key)
-    end
-    return Color(1, 1, 1, 1)
-end
 
 local function GetMessageColor(ping)
 
@@ -34,7 +27,7 @@ local function GetMessageColor(ping)
         if colorKey == "team" then
             return ColorIntToColor(GetColorForTeamNumber(ping.team))
         end
-        return GetPingColor(colorKey)
+        return PingConfig.GetPingColor(colorKey)
     end
 
     local typeKey = PingLabels.GetTypeKey(ping.pingType)
@@ -42,7 +35,7 @@ local function GetMessageColor(ping)
         return ColorIntToColor(GetColorForTeamNumber(ping.team))
     end
 
-    return GetPingColor(typeKey)
+    return PingConfig.GetPingColor(typeKey)
 
 end
 
@@ -61,7 +54,7 @@ local function GetBaseChatText(ping, locationName)
     return PingChatStrings.Format("ping_" .. typeKey, locationName)
 end
 
-function NS2PingsChat.BuildMessage(ping)
+function PingChat.BuildMessage(ping)
 
     local locationName = ping.locationName or PingChatStrings.Get("unknown_location")
     local playerName = ping.sourceName or PingChatStrings.Get("unknown_player")
@@ -82,11 +75,11 @@ function NS2PingsChat.BuildMessage(ping)
         else
             local targetName = ping.targetName
             if not targetName or targetName == "" then
-                targetName = NS2PingsLocale.Get("target_unknown")
+                targetName = PingLocale.Get("target_unknown")
             end
 
             local chatKey = nil
-            if action == NS2PingsAction.build then
+            if action == PingActionDefs.Action.build then
                 chatKey = "chat_" .. actionKey
             elseif ping.showHealth then
                 chatKey = "chat_" .. actionKey .. "_health"
@@ -94,7 +87,7 @@ function NS2PingsChat.BuildMessage(ping)
                 chatKey = "chat_" .. actionKey
             end
 
-            text = NS2PingsLocale.Get(chatKey, {
+            text = PingLocale.Get(chatKey, {
                 target = targetName,
                 health = ping.healthPercent or 0,
                 build = ping.buildPercent or 0,
@@ -156,7 +149,7 @@ end
 
 -- Put the white suffix after the last line of the colored text. The suffix is
 -- a separate text item so it can stay white and fade with the message.
-function NS2PingsChat.AppendSuffix(chat, suffixText)
+function PingChat.AppendSuffix(chat, suffixText)
 
     if not suffixText or suffixText == "" then
         return
@@ -203,7 +196,7 @@ end
 
 -- The vanilla GUIChat fade changes the Message color. Keep the white suffix
 -- color in sync with the same alpha.
-function NS2PingsChat.UpdateMessageColors(chat)
+function PingChat.UpdateMessageColors(chat)
 
     local messages = chat and chat.messages
     if not messages then
@@ -240,7 +233,7 @@ local function EnsureChatHooks(chat)
 
     function chat:Update(deltaTime)
         oldUpdate(self, deltaTime)
-        NS2PingsChat.UpdateMessageColors(self)
+        PingChat.UpdateMessageColors(self)
     end
 
     function chat:AddMessage(...)
@@ -254,7 +247,7 @@ local function EnsureChatHooks(chat)
 
 end
 
-function NS2PingsChat.Print(ping)
+function PingChat.Print(ping)
 
     if not ping or ping.chatPrinted or not PingConfig.GetChatMessages() then
         return false
@@ -265,18 +258,18 @@ function NS2PingsChat.Print(ping)
         return false
     end
 
-    local playerName, coreText, suffixText = NS2PingsChat.BuildMessage(ping)
+    local playerName, coreText, suffixText = PingChat.BuildMessage(ping)
     local playerColor = GetColorForTeamNumber(ping.team)
     local base = GetMessageColor(ping)
     local messageColor = Color(base.r * kMessageColorDarken, base.g * kMessageColorDarken, base.b * kMessageColorDarken,
         base.a or 1)
 
-    local separator = NS2PingsLocale and NS2PingsLocale.Get("chat_player_separator") or ":"
+    local separator = PingLocale and PingLocale.Get("chat_player_separator") or ":"
     ping.chatPrinted = true
 
     EnsureChatHooks(chat)
     chat:AddMessage(playerColor, playerName .. separator, messageColor, coreText, false, false)
-    NS2PingsChat.AppendSuffix(chat, suffixText)
+    PingChat.AppendSuffix(chat, suffixText)
     return true
 
 end

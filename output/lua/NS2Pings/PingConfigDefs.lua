@@ -4,13 +4,13 @@
 -- the Mods tab) and the game VM (to read the values). It must stay free of
 -- game-only globals.
 --
--- Labels are resolved through NS2PingsLocale at load time. Changing the game
+-- Labels are resolved through PingLocale at load time. Changing the game
 -- language restarts the client, so the menu is rebuilt with the new labels.
 
 Script.Load("lua/NS2Pings/PingLabels.lua")
 
-if not NS2PingsLocale and Script and Script.Load then
-    Script.Load("lua/NS2Pings/Localization/Localization.lua")
+if not PingLocale and Script and Script.Load then
+    Script.Load("lua/NS2Pings/Localization/PingLocale.lua")
 end
 
 PingConfigDefs = PingConfigDefs or {}
@@ -19,7 +19,7 @@ PingConfigDefs.keyByType = PingLabels.keyByType
 
 -- Dropdown choices. Stored value 0 = None, 1..8 = sectors, 9 = marker.
 local typeChoices = {
-    { value = 0, displayString = NS2PingsLocale.Get("choice_none") },
+    { value = 0, displayString = PingLocale.Get("choice_none") },
 }
 for typeNumber = 1, 8 do
     table.insert(typeChoices, {
@@ -45,7 +45,7 @@ local function MakeSlots()
             widget = "dropdown",
             default = i,
             choices = typeChoices,
-            label = NS2PingsLocale.Get("wheel_slot", { number = i }),
+            label = PingLocale.Get("wheel_slot", { number = i }),
         })
     end
     table.insert(slots, {
@@ -55,7 +55,7 @@ local function MakeSlots()
         widget = "dropdown",
         default = 9,
         choices = typeChoices,
-        label = NS2PingsLocale.Get("wheel_center"),
+        label = PingLocale.Get("wheel_center"),
     })
     return slots
 
@@ -70,7 +70,7 @@ local controls = {
         widget = "keybind",
         default = "MouseButton2",
         bindGroup = "ns2pings_ping",
-        label = NS2PingsLocale.Get("opt_pings_openWheel"),
+        label = PingLocale.Get("opt_pings_openWheel"),
     },
     {
         key = "pings_mapCursor",
@@ -80,7 +80,7 @@ local controls = {
         widget = "keybind",
         default = "MouseButton2",
         bindGroup = "ns2pings_cursor",
-        label = NS2PingsLocale.Get("opt_pings_mapCursor"),
+        label = PingLocale.Get("opt_pings_mapCursor"),
     },
 }
 
@@ -94,7 +94,7 @@ for typeNumber = 0, 8 do
         widget = "keybind",
         default = "None",
         bindGroup = "ns2pings_ping",
-        label = NS2PingsLocale.Get("quick_ping", { name = PingLabels.Get(key) }),
+        label = PingLocale.Get("quick_ping", { name = PingLabels.Get(key) }),
     })
 end
 
@@ -104,12 +104,12 @@ table.insert(controls, {
     type = "bool",
     widget = "checkbox",
     default = true,
-    label = NS2PingsLocale.Get("opt_pings_suppressVanillaPing"),
+    label = PingLocale.Get("opt_pings_suppressVanillaPing"),
 })
 
 PingConfigDefs.sections = {
     {
-        label = NS2PingsLocale.Get("section_general"),
+        label = PingLocale.Get("section_general"),
         entries = {
             {
                 key = "pings_pingDuration",
@@ -120,7 +120,7 @@ PingConfigDefs.sections = {
                 min = 1,
                 max = 20,
                 decimals = 0,
-                label = NS2PingsLocale.Get("opt_pings_pingDuration"),
+                label = PingLocale.Get("opt_pings_pingDuration"),
             },
             {
                 key = "pings_chatMessages",
@@ -128,12 +128,12 @@ PingConfigDefs.sections = {
                 type = "bool",
                 widget = "checkbox",
                 default = true,
-                label = NS2PingsLocale.Get("opt_pings_chatMessages"),
+                label = PingLocale.Get("opt_pings_chatMessages"),
             },
         },
     },
     {
-        label = NS2PingsLocale.Get("section_accessibility"),
+        label = PingLocale.Get("section_accessibility"),
         entries = {
             {
                 key = "pings_colorblindMode",
@@ -142,17 +142,17 @@ PingConfigDefs.sections = {
                 widget = "dropdown",
                 default = 0,
                 choices = {
-                    { value = 0, displayString = NS2PingsLocale.Get("choice_default") },
-                    { value = 1, displayString = NS2PingsLocale.Get("choice_protanopia") },
-                    { value = 2, displayString = NS2PingsLocale.Get("choice_deuteranopia") },
-                    { value = 3, displayString = NS2PingsLocale.Get("choice_tritanopia") },
+                    { value = 0, displayString = PingLocale.Get("choice_default") },
+                    { value = 1, displayString = PingLocale.Get("choice_protanopia") },
+                    { value = 2, displayString = PingLocale.Get("choice_deuteranopia") },
+                    { value = 3, displayString = PingLocale.Get("choice_tritanopia") },
                 },
-                label = NS2PingsLocale.Get("opt_pings_colorblindMode"),
+                label = PingLocale.Get("opt_pings_colorblindMode"),
             },
         },
     },
     {
-        label = NS2PingsLocale.Get("section_world3d"),
+        label = PingLocale.Get("section_world3d"),
         entries = {
             {
                 key = "pings_worldShape",
@@ -160,7 +160,7 @@ PingConfigDefs.sections = {
                 type = "bool",
                 widget = "checkbox",
                 default = true,
-                label = NS2PingsLocale.Get("opt_pings_worldShape"),
+                label = PingLocale.Get("opt_pings_worldShape"),
             },
             {
                 key = "pings_worldIcon",
@@ -168,7 +168,7 @@ PingConfigDefs.sections = {
                 type = "bool",
                 widget = "checkbox",
                 default = true,
-                label = NS2PingsLocale.Get("opt_pings_worldIcon"),
+                label = PingLocale.Get("opt_pings_worldIcon"),
             },
             {
                 key = "pings_worldName",
@@ -176,7 +176,7 @@ PingConfigDefs.sections = {
                 type = "bool",
                 widget = "checkbox",
                 default = true,
-                label = NS2PingsLocale.Get("opt_pings_worldName"),
+                label = PingLocale.Get("opt_pings_worldName"),
             },
             {
                 key = "pings_worldType",
@@ -184,7 +184,7 @@ PingConfigDefs.sections = {
                 type = "bool",
                 widget = "checkbox",
                 default = true,
-                label = NS2PingsLocale.Get("opt_pings_worldType"),
+                label = PingLocale.Get("opt_pings_worldType"),
             },
             {
                 key = "pings_worldDistance",
@@ -192,7 +192,7 @@ PingConfigDefs.sections = {
                 type = "bool",
                 widget = "checkbox",
                 default = true,
-                label = NS2PingsLocale.Get("opt_pings_worldDistance"),
+                label = PingLocale.Get("opt_pings_worldDistance"),
             },
             {
                 key = "pings_worldLocation",
@@ -200,7 +200,7 @@ PingConfigDefs.sections = {
                 type = "bool",
                 widget = "checkbox",
                 default = true,
-                label = NS2PingsLocale.Get("opt_pings_worldLocation"),
+                label = PingLocale.Get("opt_pings_worldLocation"),
             },
             {
                 key = "pings_worldScale",
@@ -211,7 +211,7 @@ PingConfigDefs.sections = {
                 min = 0.2,
                 max = 2.0,
                 decimals = 2,
-                label = NS2PingsLocale.Get("opt_pings_worldScale"),
+                label = PingLocale.Get("opt_pings_worldScale"),
             },
             {
                 key = "pings_worldOpacity",
@@ -222,7 +222,7 @@ PingConfigDefs.sections = {
                 min = 0,
                 max = 100,
                 decimals = 0,
-                label = NS2PingsLocale.Get("opt_pings_worldOpacity"),
+                label = PingLocale.Get("opt_pings_worldOpacity"),
             },
             {
                 key = "pings_worldHideOccluded",
@@ -230,12 +230,12 @@ PingConfigDefs.sections = {
                 type = "bool",
                 widget = "checkbox",
                 default = false,
-                label = NS2PingsLocale.Get("opt_pings_worldHideOccluded"),
+                label = PingLocale.Get("opt_pings_worldHideOccluded"),
             },
         },
     },
     {
-        label = NS2PingsLocale.Get("section_map2d"),
+        label = PingLocale.Get("section_map2d"),
         entries = {
             {
                 key = "pings_mapIcon",
@@ -243,7 +243,7 @@ PingConfigDefs.sections = {
                 type = "bool",
                 widget = "checkbox",
                 default = true,
-                label = NS2PingsLocale.Get("opt_pings_mapIcon"),
+                label = PingLocale.Get("opt_pings_mapIcon"),
             },
             {
                 key = "pings_mapName",
@@ -251,7 +251,7 @@ PingConfigDefs.sections = {
                 type = "bool",
                 widget = "checkbox",
                 default = true,
-                label = NS2PingsLocale.Get("opt_pings_mapName"),
+                label = PingLocale.Get("opt_pings_mapName"),
             },
             {
                 key = "pings_mapOpacity",
@@ -262,12 +262,12 @@ PingConfigDefs.sections = {
                 min = 0,
                 max = 100,
                 decimals = 0,
-                label = NS2PingsLocale.Get("opt_pings_mapOpacity"),
+                label = PingLocale.Get("opt_pings_mapOpacity"),
             },
         },
     },
     {
-        label = NS2PingsLocale.Get("section_wheel"),
+        label = PingLocale.Get("section_wheel"),
         entries = {
             {
                 key = "pings_detailedWheelSize",
@@ -278,7 +278,7 @@ PingConfigDefs.sections = {
                 min = 1,
                 max = 3,
                 decimals = 2,
-                label = NS2PingsLocale.Get("opt_pings_detailedWheelSize"),
+                label = PingLocale.Get("opt_pings_detailedWheelSize"),
             },
             {
                 key = "pings_simplifiedWheelSize",
@@ -289,7 +289,7 @@ PingConfigDefs.sections = {
                 min = 1,
                 max = 3,
                 decimals = 2,
-                label = NS2PingsLocale.Get("opt_pings_simplifiedWheelSize"),
+                label = PingLocale.Get("opt_pings_simplifiedWheelSize"),
             },
             {
                 key = "pings_wheelStyle",
@@ -298,10 +298,10 @@ PingConfigDefs.sections = {
                 widget = "dropdown",
                 default = 0,
                 choices = {
-                    { value = 0, displayString = NS2PingsLocale.Get("choice_detailed") },
-                    { value = 1, displayString = NS2PingsLocale.Get("choice_simplified") },
+                    { value = 0, displayString = PingLocale.Get("choice_detailed") },
+                    { value = 1, displayString = PingLocale.Get("choice_simplified") },
                 },
-                label = NS2PingsLocale.Get("opt_pings_wheelStyle"),
+                label = PingLocale.Get("opt_pings_wheelStyle"),
             },
             {
                 key = "pings_wheelCursor",
@@ -309,7 +309,7 @@ PingConfigDefs.sections = {
                 type = "bool",
                 widget = "checkbox",
                 default = false,
-                label = NS2PingsLocale.Get("opt_pings_wheelCursor"),
+                label = PingLocale.Get("opt_pings_wheelCursor"),
             },
             {
                 key = "pings_wheelOvershoot",
@@ -320,7 +320,7 @@ PingConfigDefs.sections = {
                 min = 0,
                 max = 300,
                 decimals = 0,
-                label = NS2PingsLocale.Get("opt_pings_wheelOvershoot"),
+                label = PingLocale.Get("opt_pings_wheelOvershoot"),
             },
             {
                 key = "pings_wheelInverseOvershoot",
@@ -331,7 +331,7 @@ PingConfigDefs.sections = {
                 min = 0,
                 max = 200,
                 decimals = 0,
-                label = NS2PingsLocale.Get("opt_pings_wheelInverseOvershoot"),
+                label = PingLocale.Get("opt_pings_wheelInverseOvershoot"),
             },
             {
                 key = "pings_openDelay",
@@ -342,7 +342,7 @@ PingConfigDefs.sections = {
                 min = 0,
                 max = 2.0,
                 decimals = 2,
-                label = NS2PingsLocale.Get("opt_pings_openDelay"),
+                label = PingLocale.Get("opt_pings_openDelay"),
             },
             {
                 key = "pings_wheelDebugZones",
@@ -350,16 +350,16 @@ PingConfigDefs.sections = {
                 type = "bool",
                 widget = "checkbox",
                 default = false,
-                label = NS2PingsLocale.Get("opt_pings_wheelDebugZones"),
+                label = PingLocale.Get("opt_pings_wheelDebugZones"),
             },
         },
     },
     {
-        label = NS2PingsLocale.Get("section_wheel_contents"),
+        label = PingLocale.Get("section_wheel_contents"),
         entries = MakeSlots(),
     },
     {
-        label = NS2PingsLocale.Get("section_audio"),
+        label = PingLocale.Get("section_audio"),
         entries = {
             {
                 key = "pings_soundVolume",
@@ -370,12 +370,12 @@ PingConfigDefs.sections = {
                 min = 0,
                 max = 100,
                 decimals = 0,
-                label = NS2PingsLocale.Get("opt_pings_soundVolume"),
+                label = PingLocale.Get("opt_pings_soundVolume"),
             },
         },
     },
     {
-        label = NS2PingsLocale.Get("section_controls"),
+        label = PingLocale.Get("section_controls"),
         entries = controls,
     },
 }
