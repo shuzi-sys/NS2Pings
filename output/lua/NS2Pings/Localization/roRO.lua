@@ -83,8 +83,8 @@ PingLocale.Register("NS2Pings", "roRO", {
     key_MouseButton0 = "buton stânga",
     key_MouseButton1 = "buton dreapta",
     key_MouseButton2 = "buton central",
-    key_MouseButton3 = "mouse 4",
-    key_MouseButton4 = "mouse 5",
+    key_MouseButton3 = "buton 4",
+    key_MouseButton4 = "buton 5",
 
     -- Option labels.
     opt_pings_openWheel = "Deschide roata de pinguri",
@@ -108,7 +108,7 @@ PingLocale.Register("NS2Pings", "roRO", {
     opt_pings_detailedWheelSize = "Dimensiunea roții detaliate",
     opt_pings_simplifiedWheelSize = "Dimensiunea roții simplificate",
     opt_pings_wheelStyle = "Stilul roții la persoana întâi/comandant",
-    opt_pings_wheelCursor = "Use mouse cursor in ping wheel",
+    opt_pings_wheelCursor = "Folosește cursorul mouse-ului în roata de pinguri",
     opt_pings_wheelOvershoot = "Depășirea selecției (%)",
     opt_pings_wheelInverseOvershoot = "Depășire inversă (%)",
     opt_pings_openDelay = "Întârzierea deschiderii roții (secunde)",

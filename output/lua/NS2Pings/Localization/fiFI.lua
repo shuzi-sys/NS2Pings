@@ -108,7 +108,7 @@ PingLocale.Register("NS2Pings", "fiFI", {
     opt_pings_detailedWheelSize = "Yksityiskohtaisen pyörän koko",
     opt_pings_simplifiedWheelSize = "Yksinkertaistetun pyörän koko",
     opt_pings_wheelStyle = "Pyörän tyyli ensimmäisessä persoonassa/komentajana",
-    opt_pings_wheelCursor = "Use mouse cursor in ping wheel",
+    opt_pings_wheelCursor = "Käytä hiiren kohdistinta ping-pyörässä",
     opt_pings_wheelOvershoot = "Valinnan ylitys (%)",
     opt_pings_wheelInverseOvershoot = "Käänteinen ylitys (%)",
     opt_pings_openDelay = "Pyörän avaamisen viive (sekuntia)",

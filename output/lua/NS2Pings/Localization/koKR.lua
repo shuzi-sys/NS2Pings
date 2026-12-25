@@ -108,7 +108,7 @@ PingLocale.Register("NS2Pings", "koKR", {
     opt_pings_detailedWheelSize = "상세 휠 크기",
     opt_pings_simplifiedWheelSize = "간단 휠 크기",
     opt_pings_wheelStyle = "1인칭/지휘관 휠 스타일",
-    opt_pings_wheelCursor = "Use mouse cursor in ping wheel",
+    opt_pings_wheelCursor = "핑 휠에서 마우스 커서 사용",
     opt_pings_wheelOvershoot = "선택 오버슈트(%)",
     opt_pings_wheelInverseOvershoot = "역방향 오버슈트(%)",
     opt_pings_openDelay = "휠 열기 지연(초)",

@@ -83,8 +83,8 @@ PingLocale.Register("NS2Pings", "ptBR", {
     key_MouseButton0 = "botão esquerdo",
     key_MouseButton1 = "botão direito",
     key_MouseButton2 = "botão central",
-    key_MouseButton3 = "mouse 4",
-    key_MouseButton4 = "mouse 5",
+    key_MouseButton3 = "botão 4",
+    key_MouseButton4 = "botão 5",
 
     -- Option labels.
     opt_pings_openWheel = "Abrir roda de pings",
@@ -108,7 +108,7 @@ PingLocale.Register("NS2Pings", "ptBR", {
     opt_pings_detailedWheelSize = "Tamanho da roda detalhada",
     opt_pings_simplifiedWheelSize = "Tamanho da roda simplificada",
     opt_pings_wheelStyle = "Estilo da roda em primeira pessoa/comandante",
-    opt_pings_wheelCursor = "Use mouse cursor in ping wheel",
+    opt_pings_wheelCursor = "Usar o cursor do mouse na roda de pings",
     opt_pings_wheelOvershoot = "Excesso de seleção (%)",
     opt_pings_wheelInverseOvershoot = "Excesso inverso (%)",
     opt_pings_openDelay = "Atraso para abrir a roda (segundos)",

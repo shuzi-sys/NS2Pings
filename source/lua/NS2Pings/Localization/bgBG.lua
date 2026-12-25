@@ -108,7 +108,7 @@ PingLocale.Register("NS2Pings", "bgBG", {
     opt_pings_detailedWheelSize = "Размер на подробното колело",
     opt_pings_simplifiedWheelSize = "Размер на опростеното колело",
     opt_pings_wheelStyle = "Стил на колелото от първо лице/командир",
-    opt_pings_wheelCursor = "Use mouse cursor in ping wheel",
+    opt_pings_wheelCursor = "Използвай курсора в пинг колелото",
     opt_pings_wheelOvershoot = "Превишаване на избора (%)",
     opt_pings_wheelInverseOvershoot = "Обратно превишаване (%)",
     opt_pings_openDelay = "Забавяне при отваряне на колелото (секунди)",

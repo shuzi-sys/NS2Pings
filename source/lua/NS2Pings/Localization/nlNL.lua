@@ -108,7 +108,7 @@ PingLocale.Register("NS2Pings", "nlNL", {
     opt_pings_detailedWheelSize = "Grootte gedetailleerd wiel",
     opt_pings_simplifiedWheelSize = "Grootte vereenvoudigd wiel",
     opt_pings_wheelStyle = "Wielstijl eerste persoon/commandant",
-    opt_pings_wheelCursor = "Use mouse cursor in ping wheel",
+    opt_pings_wheelCursor = "Muiscursor gebruiken in pingwiel",
     opt_pings_wheelOvershoot = "Selectie-overschrijding (%)",
     opt_pings_wheelInverseOvershoot = "Omgekeerde overschrijding (%)",
     opt_pings_openDelay = "Vertraging bij openen wiel (seconden)",

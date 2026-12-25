@@ -108,7 +108,7 @@ PingLocale.Register("NS2Pings", "csCS", {
     opt_pings_detailedWheelSize = "Velikost podrobného kola",
     opt_pings_simplifiedWheelSize = "Velikost zjednodušeného kola",
     opt_pings_wheelStyle = "Styl kola první osoby/velitele",
-    opt_pings_wheelCursor = "Use mouse cursor in ping wheel",
+    opt_pings_wheelCursor = "Použít kurzor myši v kole pingů",
     opt_pings_wheelOvershoot = "Překročení výběru (%)",
     opt_pings_wheelInverseOvershoot = "Obrácené překročení (%)",
     opt_pings_openDelay = "Zpoždění otevření kola (sekundy)",

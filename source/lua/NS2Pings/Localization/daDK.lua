@@ -108,7 +108,7 @@ PingLocale.Register("NS2Pings", "daDK", {
     opt_pings_detailedWheelSize = "Størrelse på detaljeret hjul",
     opt_pings_simplifiedWheelSize = "Størrelse på forenklet hjul",
     opt_pings_wheelStyle = "Hjulstil første person/kommandør",
-    opt_pings_wheelCursor = "Use mouse cursor in ping wheel",
+    opt_pings_wheelCursor = "Brug musemarkør i ping-hjul",
     opt_pings_wheelOvershoot = "Markeringsoverskridelse (%)",
     opt_pings_wheelInverseOvershoot = "Omvendt overskridelse (%)",
     opt_pings_openDelay = "Forsinkelse ved åbning af hjul (sekunder)",

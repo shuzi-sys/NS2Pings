@@ -14,7 +14,7 @@ PingLocale.Register("NS2Pings", "hrHR", {
     scan_vision = "Skeniranje / potreban vid",
     enemy_missing = "Neprijatelj nestao",
     spotted = "Oru?je ovdje",
-    marker = "Marker",
+    marker = "Oznaka",
 
     -- Ping descriptions.
     caution_desc = "Ostavlja oznaku opreza; na savezniku traži povlačenje",
@@ -36,7 +36,7 @@ PingLocale.Register("NS2Pings", "hrHR", {
     wheel_center = "Središte kotača",
 
     -- Chat.
-    chat_ping_marker = "Marker| (%{location}s)",
+    chat_ping_marker = "Oznaka| (%{location}s)",
     chat_ping_caution = "Oprez| (%{location}s)",
     chat_ping_push = "Napredovanje| (%{location}s)",
     chat_ping_on_my_way = "Na putu| (%{location}s)",
@@ -108,7 +108,7 @@ PingLocale.Register("NS2Pings", "hrHR", {
     opt_pings_detailedWheelSize = "Veličina detaljnog kotača",
     opt_pings_simplifiedWheelSize = "Veličina pojednostavljenog kotača",
     opt_pings_wheelStyle = "Stil kotača iz prvog lica/kao zapovjednik",
-    opt_pings_wheelCursor = "Use mouse cursor in ping wheel",
+    opt_pings_wheelCursor = "Koristi kursor miša u ping kotaču",
     opt_pings_wheelOvershoot = "Prekoračenje odabira (%)",
     opt_pings_wheelInverseOvershoot = "Obrnuto prekoračenje (%)",
     opt_pings_openDelay = "Kašnjenje otvaranja kotača (sekunde)",

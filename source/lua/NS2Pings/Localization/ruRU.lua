@@ -108,7 +108,7 @@ PingLocale.Register("NS2Pings", "ruRU", {
     opt_pings_detailedWheelSize = "Размер подробного колеса",
     opt_pings_simplifiedWheelSize = "Размер упрощённого колеса",
     opt_pings_wheelStyle = "Стиль колеса от первого лица/командира",
-    opt_pings_wheelCursor = "Use mouse cursor in ping wheel",
+    opt_pings_wheelCursor = "Использовать курсор мыши в колесе пингов",
     opt_pings_wheelOvershoot = "Превышение выделения (%)",
     opt_pings_wheelInverseOvershoot = "Обратное превышение (%)",
     opt_pings_openDelay = "Задержка открытия колеса (секунды)",

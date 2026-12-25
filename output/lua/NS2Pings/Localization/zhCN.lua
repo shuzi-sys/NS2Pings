@@ -110,7 +110,7 @@ PingLocale.Register("NS2Pings", "zhCN", {
     opt_pings_detailedWheelSize = "详细轮盘大小",
     opt_pings_simplifiedWheelSize = "简化轮盘大小",
     opt_pings_wheelStyle = "第一人称/指挥官轮盘样式",
-    opt_pings_wheelCursor = "Use mouse cursor in ping wheel",
+    opt_pings_wheelCursor = "在 ping 轮盘中使用鼠标光标",
     opt_pings_wheelOvershoot = "选择超出范围（%）",
     opt_pings_wheelInverseOvershoot = "反向超出范围（%）",
     opt_pings_openDelay = "轮盘打开延迟（秒）",

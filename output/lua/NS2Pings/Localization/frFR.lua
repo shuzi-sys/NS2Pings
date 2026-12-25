@@ -108,7 +108,7 @@ PingLocale.Register("NS2Pings", "frFR", {
     opt_pings_detailedWheelSize = "Taille de la roue détaillée",
     opt_pings_simplifiedWheelSize = "Taille de la roue simplifiée",
     opt_pings_wheelStyle = "Style de roue première personne/commandant",
-    opt_pings_wheelCursor = "Use mouse cursor in ping wheel",
+    opt_pings_wheelCursor = "Utiliser le curseur dans la roue de pings",
     opt_pings_wheelOvershoot = "Dépassement de sélection (%)",
     opt_pings_wheelInverseOvershoot = "Dépassement inversé (%)",
     opt_pings_openDelay = "Délai d'ouverture de la roue (secondes)",

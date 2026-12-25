@@ -108,7 +108,7 @@ PingLocale.Register("NS2Pings", "jaJA", {
     opt_pings_detailedWheelSize = "詳細ホイールのサイズ",
     opt_pings_simplifiedWheelSize = "簡易ホイールのサイズ",
     opt_pings_wheelStyle = "一人称/指揮官ホイールのスタイル",
-    opt_pings_wheelCursor = "Use mouse cursor in ping wheel",
+    opt_pings_wheelCursor = "ピンホイールでマウスカーソルを使用",
     opt_pings_wheelOvershoot = "選択のオーバーシュート（%）",
     opt_pings_wheelInverseOvershoot = "逆オーバーシュート（%）",
     opt_pings_openDelay = "ホイールを開く遅延（秒）",
