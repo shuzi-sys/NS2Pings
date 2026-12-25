@@ -15,8 +15,6 @@ end
 
 PingConfigDefs = PingConfigDefs or {}
 
-PingConfigDefs.typeKeys = PingLabels.typeKeys
-PingConfigDefs.typeByKey = PingLabels.typeByKey
 PingConfigDefs.keyByType = PingLabels.keyByType
 
 -- Dropdown choices. Stored value 0 = None, 1..8 = sectors, 9 = marker.

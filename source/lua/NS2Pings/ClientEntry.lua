@@ -1,11 +1,8 @@
 -- NS2Pings client entry.
--- Step 2: creates the world-anchored wheel with sector placeholders.
--- Set kUseProjectionProbe to true to go back to the Step 0 projection probe.
+-- Creates the ping wheel and ping display GUIScripts once a local player exists.
 
 -- Single debug switch for the mod. Set to false to silence NS2Pings prints.
 NS2PINGS_DEBUG = true
-
-local kUseProjectionProbe = false
 
 local DEBUG = NS2PINGS_DEBUG
 
@@ -35,7 +32,7 @@ local hasPlayerSendKeyEvent = Player ~= nil and Player.SendKeyEvent ~= nil
 
 DebugPrint(kTag .. " loadOrder playerSendKeyEvent=" .. tostring(hasPlayerSendKeyEvent) .. " localPlayer=" .. tostring(player ~= nil))
 
-local scriptName = kUseProjectionProbe and "NS2Pings/PingProjectionProbe" or "NS2Pings/GUIPingWheel"
+local scriptName = "NS2Pings/GUIPingWheel"
 local displayScriptName = "NS2Pings/GUIPingDisplay"
 
 local scriptCreationFailed = false

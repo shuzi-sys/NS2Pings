@@ -1,7 +1,6 @@
--- NS2Pings server entry: validates ping requests, then emits display pings.
--- Step (c): client -> server request.
--- Step (d1): server -> same team + spectators.
--- Step (g): per-player token bucket (max 5, one token every 2 seconds).
+-- NS2Pings server entry: validates ping requests, resolves target actions,
+-- and emits display pings to the pinger's team and spectators.
+-- Per-player token bucket: max 3 tokens, one regenerated every 6 seconds.
 local kTag = "[NS2PINGS]"
 
 Script.Load("lua/NS2Pings/PingActionDefs.lua")
@@ -113,8 +112,8 @@ local function FormatTeamList(recipientTeams)
     return table.concat(teams, ",")
 end
 
--- Step (g): per-player ping cooldown. Only valid requests reach this point, so
--- invalid messages never consume a token.
+-- Per-player ping cooldown. Only valid requests reach this point, so invalid
+-- messages never consume a token.
 local function AcceptPing(player, pingType, kind, point, normal)
 
     local now = Shared.GetTime()
@@ -232,7 +231,7 @@ local function OnNS2PingsPing(client, message)
               " targetTechId=" .. tostring(targetTechId) .. " health=" .. tostring(healthPercent) .. " showHealth=" ..
               tostring(showHealth) .. " build=" .. tostring(buildPercent) .. " showBuild=" .. tostring(showBuild))
 
-    -- Step (d1): emit the ping to the pinger's team and to the spectators.
+    -- Emit the ping to the pinger's team and to the spectators.
     local pingId = gNextPingId
     gNextPingId = gNextPingId + 1
 

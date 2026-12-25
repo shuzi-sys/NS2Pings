@@ -52,10 +52,6 @@ local function DebugPrint(message)
     end
 end
 
-local function GetDefaultFile(key)
-    return "sound/ping_" .. tostring(key) .. ".wav"
-end
-
 local function GetSoundIndexSafe(path)
     if not path or not Shared or not Shared.GetSoundIndex then
         return 0
@@ -72,7 +68,7 @@ local function PrecacheDefinition(key, def)
         return
     end
 
-    local path = def.file or GetDefaultFile(key)
+    local path = def.file
     def.file = path
 
     local fileExists = false

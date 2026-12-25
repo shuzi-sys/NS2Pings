@@ -35,7 +35,6 @@ local kMapPingTraceHeight = 500
 local kMapPingTraceDown = 1000
 local kMapFooterOffsetY = 40
 local kMapFooterLayer = (kGUILayerBigMap or 15) + 1
-local kMapFooterText = "Press scroll button to unlock for ping placement"
 
 -- Sectors, selection zones, and wedge layout, relative to Rout.
 local kSectorCount = 8
@@ -546,7 +545,6 @@ function GUIPingWheel:Initialize()
     -- Physical key state seen by this script. This bridges the gap when
     -- another GUI consumes a key-down before InputHandler updates _keyState.
     self.heldKeys = {}
-    NS2Pings_MapCursorActive = false
     self.waitForPUp = false
     self.latchFalseCount = 0
     self.latchBlockCount = 0
@@ -1097,7 +1095,6 @@ function GUIPingWheel:ShowMapCursor()
 
     MouseTracker_SetIsVisible(true, "ui/Cursor_MenuDefault.dds", true)
     self.mapCursorOwned = true
-    NS2Pings_MapCursorActive = true
     DebugPrint(kTag .. " MAP_CURSOR show t=" .. FormatTime())
     return true
 
@@ -1112,7 +1109,6 @@ function GUIPingWheel:HideMapCursor(reason)
 
     self.mapCursorOwned = false
     self.mapCursorToggleConsumed = false
-    NS2Pings_MapCursorActive = false
 
     if MouseTracker_GetIsVisible() then
         MouseTracker_SetIsVisible(false)
@@ -1221,7 +1217,6 @@ function GUIPingWheel:UpdateMapPlacement()
             -- popping someone else's cursor later.
             self.mapCursorOwned = false
             self.mapCursorToggleConsumed = false
-            NS2Pings_MapCursorActive = false
         end
     elseif not mapOpen then
         self.mapCursorToggleConsumed = false

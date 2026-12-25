@@ -38,7 +38,6 @@ local kPingTriangleTexture = "ui/ping_triangle.dds"
 -- Must match NS2PingsPingShow.kind in SharedEntry.lua.
 local kPingKindWorld = 0
 local kPingKindEntity = 1
-local kPingKindAir = 2
 
 local function DebugPrint(message)
     if DEBUG then
@@ -433,7 +432,6 @@ local function CreatePingItems(ping)
     ping.iconSize = iconItem and iconSize or 0
     ping.iconSpec = iconSpec
     ping.iconKey = iconSpec and iconSpec.texture or baseTypeKey
-    ping.colorKey = iconSpec and iconSpec.colorKey or baseTypeKey
     ping.colorMode = PingConfig.GetColorblindMode()
     ping.blockTop = blockTop
     ping.blockBottom = blockBottom
