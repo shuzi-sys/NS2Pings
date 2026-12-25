@@ -8,7 +8,7 @@ An enhanced communication system for Natural Selection 2.
 
 [![Language](https://img.shields.io/badge/Language-Lua-blue)]()
 [![Game](https://img.shields.io/badge/Game-Natural%20Selection%202-orange)]()
-[![Status](https://img.shields.io/badge/Development-Active-success)]()
+[![Status](https://img.shields.io/badge/Version-1.0-success)]()
 
 <br>
 
@@ -24,24 +24,31 @@ An enhanced communication system for Natural Selection 2.
 
 ## Overview
 
-Advanced Ping System introduces a new communication system for Natural Selection 2, allowing players to communicate tactical information through contextual visual indicators and directional audio cues.
+Advanced Ping System introduces a new communication system for Natural Selection 2, allowing players to communicate tactical information through contextual visual indicators, chat messages and directional audio cues.
 
-Pings can be triggered from three different perspectives:
+Pings can be triggered from four perspectives:
 
-- First-person gameplay, using raycasts.
-- Tactical map.
+- First-person gameplay, using raycasts and a world-anchored radial wheel.
+- Tactical map (big map), with cursor-driven ping placement.
 - Commander interface.
+- Commander minimap.
 
 ## Features
 
-- Ping pingwheel featuring 8 sectors with one additional mid sector for custom pings, each one with it's own description, color and icon.
-- Commander pingwheel for ping placement as a commander
-- Map pingwheel for long distance ping placement which can be used upon enabling your cursor with your map being shown, can be also placed through commander's minimap too.
-- Ping replication on 3D world featuring owner's name, ping type, distance from ping, occlusion / obstruction marker (square that transforms into triangle when marker is visible / not obstructed), and location name.
-- Ping replication on Map/Minimap
-- Debug mode for testing purposes
+- **Ping wheel:** 8 directional sectors plus a center marker, each with its own label, description, color and icon. Supports hold-and-release, open delay, quick-ping keys, detailed/simplified style, overshoot/inverse-overshoot tuning, optional mouse-cursor selection and configurable slot contents.
+- **Multiple placement paths:** first-person, commander, commander minimap and big-map ping wheels.
+- **Target-aware actions:** marker pings resolve on the server to contextual actions such as Attack, Defend, Pick Up, Weld/Heal, Retreat, Build, build resource tower or build harvester, depending on the entity under the ping.
+- **3D world indicators:** owner name, ping type, distance, location name and an occlusion indicator that switches between triangle and square. Visibility, scale, opacity and individual elements are configurable.
+- **Map/minimap replication:** pings are anchored to the real map coordinates on the minimap, big map and marine zoom minimap, with separate icon/name/opacity options.
+- **Chat integration:** colored ping messages with white health/build/location suffixes.
+- **Audio:** directional ping sound, plus team-specific hover/open sounds in the ping wheel.
+- **Local mute:** mute pings from another player through the scoreboard hover menu.
+- **Accessibility:** built-in colorblind palettes (Protanopia, Deuteranopia, Tritanopia) and 20 game languages with English fallback.
+- **Settings menu:** full configuration under `Options → Mods → PINGS`, with a reset-to-defaults button.
+- **Debug option:** optional wheel-zone visualization for development and tuning.
 
 ## Demonstrations
+
 Ping Wheel
 
 Ping wheel featuring 9 pings (including center for blank markers).
@@ -96,19 +103,40 @@ Colors change between teams!
 
 <img src="images/differentcolors.png" width="45%" height ="45%" alt="Color for each team">
 
-</div>
 ## Installation
 
-Just subscribe to the plugin's official steam page https://steamcommunity.com/sharedfiles/filedetails/?id=3849514189 (MUST BE INSTALLED IN SERVER TOO)
+Subscribe to the mod on Steam Workshop: https://steamcommunity.com/sharedfiles/filedetails/?id=3849514189
+
+**IMPORTANT: the mod must be installed on the server too.**
 
 ## Configuration
 
-Todo
+All options live in the game menu under **Options → Mods → PINGS** and persist in `options.xml`:
 
-## Todo list:
-1 - Add a settings option inside ns2 official settings menu for opacity, Element tweaking (enable or disable), size, volume (sound), style (simplified wheel or detailed wheel), move through offset (allows for a certain offset so you can slide your mouse well after the section and still have it triggered), keybindings, wheel customization (will add a few more pings in the future and allow them to be replaced in the wheel), colorblind support, multilanguage compatibility (with every single language in the game) and ping duration.
-2 - Add custom sounds for each ping
-3 - Add custom sounds when hovering pings (may use official ns2 sounds though ns1 sounds are tempting for this scenario...)
-4 - Cooldowns (server settings for managing cooldowns and different policies for allowing pings without spam)
-5 - Muting (So pings of a certain person vanish when you mute them) (I understand it's a communication mod and it wouldnt make much sense, but i try to remain as close as possible to real game rules so the plugin feels as close as possible to the official game)
-6 - Probably a 2D asset printed above the ground of the desired ping position so it's more visible, though it's an overkill given the many indicators it already features (but it still could be an option that can be toggled)
+- **General:** ping duration (1–20 s), print ping messages in chat.
+- **Accessibility:** ping color palette (Default, Protanopia, Deuteranopia, Tritanopia).
+- **World ping (3D):** occlusion marker, icon, pinger name, ping type text, distance, location, screen size, opacity, hide occluded pings.
+- **Map ping (2D):** icon, pinger name, opacity.
+- **Wheel:** detailed/simplified wheel size and style, mouse-cursor selection (`wheel_cursor`), selection overshoot, inverse overshoot, open delay, debug zones.
+- **Wheel contents:** assignment of the 8 sectors and center slot (None, any ping type or Marker).
+- **Audio:** ping sound volume.
+- **Controls:** open-wheel key, unlock-map-cursor key and quick-ping keys for all ping types; option to suppress the official ping when sharing a key.
+
+### Languages
+
+Bulgarian, Chinese (Simplified), Croatian, Czech, Danish, Dutch, English, Finnish, French, German, Italian, Japanese, Korean, Norwegian, Polish, Portuguese (Brazil), Romanian, Russian, Serbian (Latin) and Spanish. English is the fallback for missing keys.
+
+## Development
+
+- `source/` is the authoring tree; `output/` is the publishable mirror used by LaunchPad.
+- `AGENTS.MD` summarizes permanent rules, NS2 loading, ownership and mandatory reading.
+- `docs/` contains detailed references: loading/hooks/network, wheel/cursor, display/maps, config/i18n, code map and translator guide.
+- `RETOQUEFINAL.MD` records the 1.0 cleanup decisions and change log.
+- Run `python tools/validate_localization.py` (from `NewMod`) after touching localization files.
+
+## Roadmap
+
+1. Custom per-ping sounds and dedicated wheel open sound.
+2. Server settings for ping cooldown policy.
+3. Team-themed wheel decorators (arteries/veins for aliens, bluish static for marines).
+4. Optional in-world painted ping asset on the ground.
