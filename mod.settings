@@ -2,7 +2,7 @@ name        = "Advanced Ping System"
 source_dir  = "source"
 output_dir  = "output"
 description = "[h1]Advanced Ping System[/h1]
-[b]NATURAL SELECTION 2 · ENHANCED COMMUNICATION[/b]
+[b]NATURAL SELECTION 2 - ENHANCED COMMUNICATION[/b]
 
 An enhanced tactical communication system featuring contextual pings, directional audio and seamless HUD integration.
 
@@ -58,11 +58,11 @@ The system provides dedicated ping interfaces for different gameplay perspective
 Pings are replicated in the 3D world and provide contextual information to nearby teammates:
 
 [list]
-[*] Player name — identifies who placed the ping.
-[*] Ping type — identifies the selected communication type.
-[*] Distance — displays the distance to the ping location.
-[*] Location name — displays the corresponding map location.
-[*] Occlusion indicator — changes its shape depending on whether the ping location is obstructed or visible.
+[*] Player name - identifies who placed the ping.
+[*] Ping type - identifies the selected communication type.
+[*] Distance - displays the distance to the ping location.
+[*] Location name - displays the corresponding map location.
+[*] Occlusion indicator - changes its shape depending on whether the ping location is obstructed or visible.
 [/list]
 
 [img]https://raw.githubusercontent.com/shuzi-sys/NS2Pings/main/images/obstructionindicatorfeature.gif[/img]
@@ -106,7 +106,7 @@ Includes a debug mode for testing and development purposes.
 
 Simply subscribe to the addon through Steam Workshop:
 
-[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3849514189]Advanced Ping System — Steam Workshop[/url]
+[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3849514189]Advanced Ping System - Steam Workshop[/url]
 
 [b]IMPORTANT: This addon must also be installed on the game server.[/b]
 
@@ -131,10 +131,10 @@ Developed for Natural Selection 2.
 
 Source code and development updates:
 
-[url=https://github.com/shuzi-sys/NS2Pings]GitHub — NS2Pings[/url]
+[url=https://github.com/shuzi-sys/NS2Pings]GitHub - Advanced Ping System[/url]
 
 Bug reports, suggestions and contributions are welcome!m"
-image       = "C:\Users\alain\Documents\NS2pings\NewMod\images"
+image       = "images/steamhero.jpg"
 tag_modtype = "Gameplay Tweak"
 tag_support = "Must be run on Server"
 publish_id = 3849514189

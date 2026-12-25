@@ -534,7 +534,9 @@ function GUIPingWheel:Initialize()
     self.minimapMode = false
     self.compactMode = false
     self.mapMode = false
+    self.cursorMode = false
     self.mapCursorOwned = false
+    self.wheelCursorOwned = false
     self.mapCursorToggleConsumed = false
     self.mapFooterText = nil
     self.openKeyDown = nil
@@ -638,6 +640,7 @@ end
 function GUIPingWheel:Uninitialize()
 
     self:HideMapCursor("uninitialize")
+    self:HideWheelCursor("uninitialize")
     self:DestroyMapFooter()
     self:DestroyDebugZones()
     self.pendingOpen = nil
@@ -1116,6 +1119,37 @@ function GUIPingWheel:HideMapCursor(reason)
     end
 
     DebugPrint(kTag .. " MAP_CURSOR hide reason=" .. tostring(reason)
+        .. " t=" .. FormatTime())
+    return true
+
+end
+
+function GUIPingWheel:ShowWheelCursor()
+
+    if MouseTracker_GetIsVisible() then
+        return false
+    end
+
+    MouseTracker_SetIsVisible(true, "ui/Cursor_MenuDefault.dds", true)
+    self.wheelCursorOwned = true
+    DebugPrint(kTag .. " WHEEL_CURSOR show t=" .. FormatTime())
+    return true
+
+end
+
+function GUIPingWheel:HideWheelCursor(reason)
+
+    if not self.wheelCursorOwned then
+        return false
+    end
+
+    self.wheelCursorOwned = false
+
+    if MouseTracker_GetIsVisible() then
+        MouseTracker_SetIsVisible(false)
+    end
+
+    DebugPrint(kTag .. " WHEEL_CURSOR hide reason=" .. tostring(reason)
         .. " t=" .. FormatTime())
     return true
 
@@ -1939,7 +1973,7 @@ function GUIPingWheel:GetSelectedSlot()
     end
 
     local selectionOrigin
-    if self.commanderMode or self.mapMode then
+    if self.commanderMode or self.mapMode or self.cursorMode then
         local cursorX, cursorY = Client.GetCursorPosScreen()
         selectionOrigin = Vector(cursorX, cursorY, 0)
     else
@@ -2207,6 +2241,12 @@ function GUIPingWheel:OpenWheel(context)
 
     end
 
+    self.cursorMode = (not self.commanderMode) and (not self.mapMode)
+        and PingConfig.GetWheelCursorMode()
+    if self.cursorMode and self.wheelValid then
+        self:ShowWheelCursor()
+    end
+
     -- Keep the old click/attack protection only for on-foot pings.
     if not self.commanderMode and not self.mapMode then
         Input_ReleaseBinding("PrimaryAttack")
@@ -2239,6 +2279,8 @@ end
 function GUIPingWheel:CloseWheel(reason)
 
     if not self.wheelOpen then
+        self:HideWheelCursor("closed")
+        self.cursorMode = false
         self.pendingOpen = nil
         self.openKeyDown = nil
         return
@@ -2250,6 +2292,7 @@ function GUIPingWheel:CloseWheel(reason)
     self.wheelOpen = false
     self.wheelValid = false
     self.commanderMode = false
+    self.cursorMode = false
     self.mapMode = false
     self.minimapMode = false
     self.compactMode = false
@@ -2263,6 +2306,7 @@ function GUIPingWheel:CloseWheel(reason)
     self.hoverSoundArmed = false
     self:SetWheelVisible(false)
     self:ResetSectorHighlight()
+    self:HideWheelCursor(reason)
 
     if reason ~= "up" then
         self.latchKey = self.openKeyDown or self.latchKey or PingConfig.GetKey("OpenWheel")
@@ -2330,6 +2374,27 @@ function GUIPingWheel:SendPingRequest(pingType, target)
 
 end
 
+function GUIPingWheel:ConfirmSelection(reason)
+
+    self:UpdateWheelProjection()
+    local selectionType, selectionKey = self:GetSelection()
+    local target = self.pingTarget
+    if selectionType ~= nil and target and target.hit then
+        local entityName = target.entity and target.entity:GetClassName() or "nil"
+        Print(kTag .. " PING_SELECT type=" .. tostring(selectionType)
+            .. " key=" .. tostring(selectionKey)
+            .. " point=" .. FormatVector(target.point)
+            .. " kind=" .. tostring(target.kind)
+            .. " entity=" .. entityName
+            .. " dist=" .. string.format("%.1f", target.distance)
+            .. " trace=" .. tostring(target.traceSource)
+            .. " t=" .. FormatTime())
+        self:SendPingRequest(selectionType, target)
+    end
+    self:CloseWheel(reason)
+
+end
+
 function GUIPingWheel:SendKeyEvent(key, down)
 
     self.heldKeys = self.heldKeys or {}
@@ -2384,22 +2449,7 @@ function GUIPingWheel:SendKeyEvent(key, down)
                 return true
             end
 
-            self:UpdateWheelProjection()
-            local selectionType, selectionKey = self:GetSelection()
-            local target = self.pingTarget
-            if selectionType ~= nil and target and target.hit then
-                local entityName = target.entity and target.entity:GetClassName() or "nil"
-                Print(kTag .. " PING_SELECT type=" .. tostring(selectionType)
-                    .. " key=" .. tostring(selectionKey)
-                    .. " point=" .. FormatVector(target.point)
-                    .. " kind=" .. tostring(target.kind)
-                    .. " entity=" .. entityName
-                    .. " dist=" .. string.format("%.1f", target.distance)
-                    .. " trace=" .. tostring(target.traceSource)
-                    .. " t=" .. FormatTime())
-                self:SendPingRequest(selectionType, target)
-            end
-            self:CloseWheel("up")
+            self:ConfirmSelection("up")
             return not officialPingKey
         end
 
@@ -2409,6 +2459,15 @@ function GUIPingWheel:SendKeyEvent(key, down)
                 return true
             end
             return false
+        end
+
+        if key == InputKey.MouseButton0 and self.cursorMode then
+            if down then
+                DebugPrint(kTag .. " CLICK select key=" .. tostring(key)
+                    .. " t=" .. FormatTime())
+                self:ConfirmSelection("select_click")
+            end
+            return true
         end
 
         if key == InputKey.MouseButton0 or key == InputKey.MouseButton1 or key == InputKey.MouseButton2 then
